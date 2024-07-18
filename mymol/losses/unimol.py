@@ -7,8 +7,10 @@ import torch.nn.functional as F
 # from unicore import metrics
 # from unicore.losses import UnicoreLoss, register_loss
 import pytorch_lightning as pl
+from mymol.models import utils
 # from pytorch_lightning import LightningModule
 from torch import nn
+from torch.optim import AdamW
 
 
 # @register_loss("unimol")
@@ -102,70 +104,39 @@ class UniMolLoss(pl.LightningModule):
         logging_output["loss"] = loss.data
         return loss, 1, logging_output
 
-    # @staticmethod
-    # def reduce_metrics(logging_outputs, split="valid") -> None:
-    #     """Aggregate logging outputs from data parallel training."""
-    #     loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-    #     bsz = sum(log.get("bsz", 0) for log in logging_outputs)
-    #     sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
-    #     seq_len = sum(log.get("seq_len", 0) for log in logging_outputs)
-    #     metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=3)
-    #     metrics.log_scalar("seq_len", seq_len / bsz, 1, round=3)
+    def training_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
 
-    #     masked_loss = sum(log.get("masked_token_loss", 0) for log in logging_outputs)
-    #     metrics.log_scalar(
-    #         "masked_token_loss", masked_loss / sample_size, sample_size, round=3
-    #     )
+    def validation_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
 
-    #     masked_acc = sum(
-    #         log.get("masked_token_hit", 0) for log in logging_outputs
-    #     ) / sum(log.get("masked_token_cnt", 0) for log in logging_outputs)
-    #     metrics.log_scalar("masked_acc", masked_acc, sample_size, round=3)
+    def validation_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
 
-    #     masked_coord_loss = sum(
-    #         log.get("masked_coord_loss", 0) for log in logging_outputs
-    #     )
-    #     if masked_coord_loss > 0:
-    #         metrics.log_scalar(
-    #             "masked_coord_loss",
-    #             masked_coord_loss / sample_size,
-    #             sample_size,
-    #             round=3,
-    #         )
+    def test_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+        ret = dict()
 
-    #     masked_dist_loss = sum(
-    #         log.get("masked_dist_loss", 0) for log in logging_outputs
-    #     )
-    #     if masked_dist_loss > 0:
-    #         metrics.log_scalar(
-    #             "masked_dist_loss", masked_dist_loss / sample_size, sample_size, round=3
-    #         )
+        # if self.hparams.config["loss_names"]["vqa"] > 0:
+        #     ret.update(objectives.vqa_test_step(self, batch, output))
 
-    #     x_norm_loss = sum(log.get("x_norm_loss", 0) for log in logging_outputs)
-    #     if x_norm_loss > 0:
-    #         metrics.log_scalar(
-    #             "x_norm_loss", x_norm_loss / sample_size, sample_size, round=3
-    #         )
+        return ret
 
-    #     delta_pair_repr_norm_loss = sum(
-    #         log.get("delta_pair_repr_norm_loss", 0) for log in logging_outputs
-    #     )
-    #     if delta_pair_repr_norm_loss > 0:
-    #         metrics.log_scalar(
-    #             "delta_pair_repr_norm_loss",
-    #             delta_pair_repr_norm_loss / sample_size,
-    #             sample_size,
-    #             round=3,
-    #         )
+    # def test_epoch_end(self, outs):
+    #     model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
 
-    # @staticmethod
-    # def logging_outputs_can_be_summed(is_train) -> bool:
-    #     """
-    #     Whether the logging outputs returned by `forward` can be summed
-    #     across workers prior to calling `reduce_metrics`. Setting this
-    #     to True will improves distributed training speed.
-    #     """
-    #     return True
+    #     if self.hparams.config["loss_names"]["vqa"] > 0:
+    #         objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
+    #     utils.epoch_wrapup(self)
+
+    def configure_optimizers(self):
+        optimizer = AdamW(
+            self.model.parameters(),
+            lr=self.hparams.lr,
+            weight_decay=self.hparams.weight_decay,
+        )
 
     def cal_dist_loss(self, sample, dist, masked_tokens, target_key, normalize=False):
         dist_masked_tokens = masked_tokens

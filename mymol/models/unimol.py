@@ -13,13 +13,14 @@ from .transformer_encoder_with_pair import TransformerEncoderWithPair
 from mymol.models import utils
 # from typing import Dict, Any, List
 from torch import nn
+import pytorch_lightning as pl
 
 
 logger = logging.getLogger(__name__)
 
 
 # @register_model("unimol")
-class UniMolModel(nn.Module):
+class UniMolModel(pl.LightningModule):
     # @staticmethod
     # def add_args(parser):
     #     """Add model-specific arguments to the parser."""
@@ -131,7 +132,7 @@ class UniMolModel(nn.Module):
     #     )
 
     def __init__(self, args, dictionary):
-        super(UniMolModel, self).__init__()
+        super().__init__()
         base_architecture(args)
         self.args = args
         self.padding_idx = dictionary.pad()
@@ -289,6 +290,45 @@ class UniMolModel(nn.Module):
 
     def get_num_updates(self):
         return self._num_updates
+    
+    def training_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+        total_loss = sum([v for k, v in output.items() if "loss" in k])
+
+        return total_loss
+
+    def training_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
+
+    def validation_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+
+    def validation_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
+
+    def test_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+        ret = dict()
+
+        if self.hparams.config["loss_names"]["vqa"] > 0:
+            ret.update(objectives.vqa_test_step(self, batch, output))
+
+        return ret
+
+    def test_epoch_end(self, outs):
+        model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
+
+        if self.hparams.config["loss_names"]["vqa"] > 0:
+            objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
+        vlmo_utils.epoch_wrapup(self)
+
+    def configure_optimizers(self):
+        return vlmo_utils.set_schedule(self)
+
+
 
 
 class MaskLMHead(nn.Module):
@@ -416,43 +456,6 @@ class DistanceHead(nn.Module):
         x = (x + x.transpose(-1, -2)) * 0.5
         return x
     
-    def training_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-        total_loss = sum([v for k, v in output.items() if "loss" in k])
-
-        return total_loss
-
-    def training_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
-
-    def validation_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-
-    def validation_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
-
-    def test_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-        ret = dict()
-
-        if self.hparams.config["loss_names"]["vqa"] > 0:
-            ret.update(objectives.vqa_test_step(self, batch, output))
-
-        return ret
-
-    def test_epoch_end(self, outs):
-        model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
-
-        if self.hparams.config["loss_names"]["vqa"] > 0:
-            objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
-        vlmo_utils.epoch_wrapup(self)
-
-    def configure_optimizers(self):
-        return vlmo_utils.set_schedule(self)
-
 
 @torch.jit.script
 def gaussian(x, mean, std):

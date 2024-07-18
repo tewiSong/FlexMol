@@ -8,6 +8,7 @@ import tqdm
 from torch.nn import TransformerEncoder
 from torch.nn import TransformerEncoderLayer
 import math
+from pytorch_lightning.utilities.distributed import rank_zero_info
 
 def generate_transformer_input(
         sequential_feature,
@@ -102,43 +103,7 @@ def set_task(pl_module):
 def epoch_wrapup(pl_module):
     phase = "train" if pl_module.training else "val"
     the_metric = 0
-
-    if pl_module.hparams.config["get_recall_metric"] and not pl_module.training:
-        (val_ir_r1, val_ir_r5, val_ir_r10, val_tr_r1, val_tr_r5, val_tr_r10) = compute_irtr_recall(pl_module, split="val")
-        val_avg = (val_ir_r1.item() + val_ir_r5.item() + val_ir_r10.item() + val_tr_r1.item() + val_tr_r5.item() + val_tr_r10.item()) / 6.0
-        pl_module.logger.experiment.add_scalar(
-            "recalls/val_avg", val_avg, pl_module.global_step
-        )
-
-        (ir_r1, ir_r5, ir_r10, tr_r1, tr_r5, tr_r10) = compute_irtr_recall(pl_module, split="test")
-        test_avg = (ir_r1.item() + ir_r5.item() + ir_r10.item() + tr_r1.item() + tr_r5.item() + tr_r10.item()) / 6.0
-        pl_module.logger.experiment.add_scalar(
-            "recalls/test_avg", test_avg, pl_module.global_step
-        )
-
-        print("val_avg:{}, test_avg:{}".format(val_avg, test_avg))
-        print("test ir_r1:{}, ir_r5:{}, ir_r10:{}, tr_r1:{}, tr_r5:{}, tr_r10:{}".format(ir_r1, ir_r5, ir_r10, tr_r1, tr_r5, tr_r10))
-        pl_module.logger.experiment.add_scalar(
-            "recalls/ir_r1", ir_r1, pl_module.global_step
-        )
-        pl_module.logger.experiment.add_scalar(
-            "recalls/ir_r5", ir_r5, pl_module.global_step
-        )
-        pl_module.logger.experiment.add_scalar(
-            "recalls/ir_r10", ir_r10, pl_module.global_step
-        )
-        pl_module.logger.experiment.add_scalar(
-            "recalls/tr_r1", tr_r1, pl_module.global_step
-        )
-        pl_module.logger.experiment.add_scalar(
-            "recalls/tr_r5", tr_r5, pl_module.global_step
-        )
-        pl_module.logger.experiment.add_scalar(
-            "recalls/tr_r10", tr_r10, pl_module.global_step
-        )
-        the_metric += val_avg
-
-
+        
     for loss_name, v in pl_module.hparams.config["loss_names"].items():
         if v < 1:
             continue
