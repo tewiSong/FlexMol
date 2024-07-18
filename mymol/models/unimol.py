@@ -10,6 +10,7 @@ import torch.nn.functional as F
 # from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.modules import LayerNorm, init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
+from mymol.models import utils
 # from typing import Dict, Any, List
 from torch import nn
 
@@ -414,6 +415,43 @@ class DistanceHead(nn.Module):
         x = self.out_proj(x).view(bsz, seq_len, seq_len)
         x = (x + x.transpose(-1, -2)) * 0.5
         return x
+    
+    def training_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+        total_loss = sum([v for k, v in output.items() if "loss" in k])
+
+        return total_loss
+
+    def training_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
+
+    def validation_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+
+    def validation_epoch_end(self, outs):
+        utils.epoch_wrapup(self)
+
+    def test_step(self, batch, batch_idx):
+        utils.set_task(self)
+        output = self(batch)
+        ret = dict()
+
+        if self.hparams.config["loss_names"]["vqa"] > 0:
+            ret.update(objectives.vqa_test_step(self, batch, output))
+
+        return ret
+
+    def test_epoch_end(self, outs):
+        model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
+
+        if self.hparams.config["loss_names"]["vqa"] > 0:
+            objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
+        vlmo_utils.epoch_wrapup(self)
+
+    def configure_optimizers(self):
+        return vlmo_utils.set_schedule(self)
 
 
 @torch.jit.script
