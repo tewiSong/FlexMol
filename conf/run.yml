@@ -1,0 +1,33 @@
+dataset_args:
+  dataset_name: unimol
+  data_path:
+  max_atoms: 256
+model_args:
+  model_name: unimol
+  mode: train
+  classification_head_name: 
+  masked_token_loss: 1
+  masked_coord_loss: 5
+  masked_dist_loss: 10
+  x_norm_loss: 0.01
+  delta_pair_repr_norm_loss: 0.01
+  mask_prob: 0.15
+  only_polar: 0
+  noise_type: uniform
+  noise: 1.0
+run_args:
+  batch_size: 256
+  eval_batch_size: 256
+  learning_rate: 0.0001
+  do_train: True
+  do_validate: True
+  warm_up_steps: 10000
+  cooldown_rate: 1.4
+  max_steps: 1000000
+  epoch: 20
+  valid_steps: 10000
+  num_workers: 0
+  init_checkpoint:
+  task:
+  wd: 1e-4
+  only_polar: 0

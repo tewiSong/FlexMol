@@ -1,0 +1,12 @@
+Uni-Core/
+logs/
+.idea/
+__pycache__/
+data/dataset/paired/
+mymol/__pycache__/
+mymol/data/__pycache__/
+mymol/run/__pycache__/
+dataset/valid.lmdb
+dataset/train.lmdb
+log/
+tensorboard/
