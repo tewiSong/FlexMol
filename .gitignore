@@ -10,3 +10,4 @@ dataset/valid.lmdb
 dataset/train.lmdb
 log/
 tensorboard/
+tb_logs/

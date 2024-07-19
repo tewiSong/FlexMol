@@ -22,10 +22,11 @@ run_args:
   do_train: True
   do_validate: True
   warm_up_steps: 10000
-  cooldown_rate: 1.4
+  cool_down_rate: 1.4
   max_steps: 1000000
   epoch: 20
   valid_steps: 10000
+  val_check_interval: 10000
   num_workers: 0
   init_checkpoint:
   task:

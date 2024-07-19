@@ -153,6 +153,7 @@ if __name__ == '__main__':
         optimizer = optim.Adam(filter(lambda p: p.requires_grad, my_model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
+                      weight_decay=0.0001,
                       lr=current_learning_rate)
         if cfg.run_args.warm_up_steps:
             warm_up_steps = cfg.run_args.warm_up_steps

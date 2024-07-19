@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 # @register_model("unimol")
-class UniMolModel(pl.LightningModule):
+class UniMolModel(nn.Module):
     # @staticmethod
     # def add_args(parser):
     #     """Add model-specific arguments to the parser."""
@@ -291,42 +291,42 @@ class UniMolModel(pl.LightningModule):
     def get_num_updates(self):
         return self._num_updates
     
-    def training_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-        total_loss = sum([v for k, v in output.items() if "loss" in k])
+    # def training_step(self, batch, batch_idx):
+    #     utils.set_task(self)
+    #     output = self(batch)
+    #     total_loss = sum([v for k, v in output.items() if "loss" in k])
 
-        return total_loss
+    #     return total_loss
 
-    def training_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
+    # def training_epoch_end(self, outs):
+    #     utils.epoch_wrapup(self)
 
-    def validation_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
+    # def validation_step(self, batch, batch_idx):
+    #     utils.set_task(self)
+    #     output = self(batch)
 
-    def validation_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
+    # def validation_epoch_end(self, outs):
+    #     utils.epoch_wrapup(self)
 
-    def test_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-        ret = dict()
+    # def test_step(self, batch, batch_idx):
+    #     utils.set_task(self)
+    #     output = self(batch)
+    #     ret = dict()
 
-        if self.hparams.config["loss_names"]["vqa"] > 0:
-            ret.update(objectives.vqa_test_step(self, batch, output))
+    #     if self.hparams.config["loss_names"]["vqa"] > 0:
+    #         ret.update(objectives.vqa_test_step(self, batch, output))
 
-        return ret
+    #     return ret
 
-    def test_epoch_end(self, outs):
-        model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
+    # def test_epoch_end(self, outs):
+    #     model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
 
-        if self.hparams.config["loss_names"]["vqa"] > 0:
-            objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
-        vlmo_utils.epoch_wrapup(self)
+    #     if self.hparams.config["loss_names"]["vqa"] > 0:
+    #         objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
+    #     vlmo_utils.epoch_wrapup(self)
 
-    def configure_optimizers(self):
-        return vlmo_utils.set_schedule(self)
+    # def configure_optimizers(self):
+    #     return vlmo_utils.set_schedule(self)
 
 
 
@@ -340,10 +340,10 @@ class MaskLMHead(nn.Module):
         activation_map = {
         "relu": nn.ReLU(),
         "gelu": nn.GELU(),
-        "tanh": torch.Tanh()
+        "tanh": nn.Tanh()
         }
         # self.activation_fn = utils.get_activation_fn(activation_fn)
-        activation_map[activation_fn]
+        self.activation_fn = activation_map[activation_fn]
         self.layer_norm = nn.LayerNorm(embed_dim)
 
         if weight is None:
@@ -416,7 +416,7 @@ class NonLinearHead(nn.Module):
         activation_map = {
         "relu": nn.ReLU(),
         "gelu": nn.GELU(),
-        "tanh": torch.Tanh()
+        "tanh": nn.Tanh()
         }
         self.activation_fn = activation_map[activation_fn]
         
@@ -442,7 +442,7 @@ class DistanceHead(nn.Module):
         activation_map = {
         "relu": nn.ReLU(),
         "gelu": nn.GELU(),
-        "tanh": torch.Tanh()
+        "tanh": nn.Tanh()
         }
         self.activation_fn = activation_map[activation_fn]
 

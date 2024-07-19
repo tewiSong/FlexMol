@@ -6,7 +6,7 @@ import torch
 import torch.nn.functional as F
 # from unicore import metrics
 # from unicore.losses import UnicoreLoss, register_loss
-import pytorch_lightning as pl
+# import pytorch_lightning as pl
 from mymol.models import utils
 # from pytorch_lightning import LightningModule
 from torch import nn
@@ -14,7 +14,7 @@ from torch.optim import AdamW
 
 
 # @register_loss("unimol")
-class UniMolLoss(pl.LightningModule):
+class UniMolLoss(nn.Module):
     def __init__(self, dictionary, seed, args):
         super().__init__()
         self.padding_idx = dictionary.pad()
@@ -104,25 +104,25 @@ class UniMolLoss(pl.LightningModule):
         logging_output["loss"] = loss.data
         return loss, 1, logging_output
 
-    def training_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
+    # def training_epoch_end(self, outs):
+    #     utils.epoch_wrapup(self)
 
-    def validation_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
+    # def validation_step(self, batch, batch_idx):
+    #     utils.set_task(self)
+    #     output = self(batch)
 
-    def validation_epoch_end(self, outs):
-        utils.epoch_wrapup(self)
+    # def validation_epoch_end(self, outs):
+    #     utils.epoch_wrapup(self)
 
-    def test_step(self, batch, batch_idx):
-        utils.set_task(self)
-        output = self(batch)
-        ret = dict()
+    # def test_step(self, batch, batch_idx):
+    #     utils.set_task(self)
+    #     output = self(batch)
+    #     ret = dict()
 
-        # if self.hparams.config["loss_names"]["vqa"] > 0:
-        #     ret.update(objectives.vqa_test_step(self, batch, output))
+    #     # if self.hparams.config["loss_names"]["vqa"] > 0:
+    #     #     ret.update(objectives.vqa_test_step(self, batch, output))
 
-        return ret
+    #     return ret
 
     # def test_epoch_end(self, outs):
     #     model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
@@ -131,12 +131,12 @@ class UniMolLoss(pl.LightningModule):
     #         objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
     #     utils.epoch_wrapup(self)
 
-    def configure_optimizers(self):
-        optimizer = AdamW(
-            self.model.parameters(),
-            lr=self.hparams.lr,
-            weight_decay=self.hparams.weight_decay,
-        )
+    # def configure_optimizers(self):
+    #     optimizer = AdamW(
+    #         self.model.parameters(),
+    #         lr=self.hparams.lr,
+    #         weight_decay=self.hparams.weight_decay,
+    #     )
 
     def cal_dist_loss(self, sample, dist, masked_tokens, target_key, normalize=False):
         dist_masked_tokens = masked_tokens

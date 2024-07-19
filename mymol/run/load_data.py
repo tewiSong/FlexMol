@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/MyMol')
+sys.path.append('/home/stw/plMyMol')
 
 import numpy as np
 from unicore.data import (
@@ -56,7 +56,7 @@ def collate_tokens_2d(
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
     return res
     
-def collate_fn(batch, dict, device):
+def collate_fn(batch, dict, device='cuda'):
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     # src_tokens = batch[:]['net_input.src_tokens']
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
