@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import json
 import datetime
 import random
@@ -152,26 +152,43 @@ def main():
         logging.info('my_model %s: %s, require_grad = %s' % (name, str(param.size()), str(param.requires_grad)))
     logging.info('#Parameters: %s' % count_parameters(my_model))
 
+    logger = TensorBoardLogger('tb_logs', name='my_mol', version=13)
+
     checkpoint_callback = ModelCheckpoint(
         monitor='val_loss',
+        dirpath='./tb_logs/my_mol/version_13/checkpoints',
         mode='min',
         save_top_k=1,
         verbose=True,
         filename='best-checkpoint'
     )
 
-    logger = TensorBoardLogger('tb_logs', name='my_mol')
+    if cfg.run_args.init_checkpoint:
+       
+        logging.info('init checkpoint')
+        trainer = pl.Trainer(
+            max_epochs=10,
+            accelerator='gpu',
+            resume_from_checkpoint=cfg.run_args.init_checkpoint,
+            val_check_interval=cfg.run_args.val_check_interval,
+            callbacks=[checkpoint_callback],
+            logger=logger,
+            strategy="ddp"
+        )
+    else:
+        trainer = pl.Trainer(
+            max_epochs=10,
+            accelerator='gpu',
+            val_check_interval=cfg.run_args.val_check_interval,
+            callbacks=[checkpoint_callback],
+            logger=logger,
+            strategy="ddp"
+        )
 
-    trainer = pl.Trainer(
-        max_epochs=10,
-        accelerator='gpu',
-        # devices=2,
-        # gpus=[2, 3],
-        val_check_interval=cfg.run_args.val_check_interval,
-        callbacks=[checkpoint_callback],
-        logger=logger,
-        strategy="ddp"
-    )
+    
+
+
+    
     trainer.fit(lightning_module)
 
 if __name__ == '__main__':
