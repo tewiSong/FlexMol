@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 import json
 import datetime
 import random
@@ -17,7 +17,7 @@ from torch.utils.tensorboard import SummaryWriter
 from torch.utils.data import DataLoader
 from mymol.models import UniMolModel
 import torch.optim as optim
-from mymol.run import load_dataset, collate_fn, Cfg
+from mymol.run import load_dataset, load_pcqm_dataset, collate_fn, Cfg
 from mymol.losses import UniMolLoss
 from mymol.run import MyLightningModule
 from unicore.data import Dictionary
@@ -134,9 +134,13 @@ def main():
     else:
         cfg.dataset_args.remove_hydrogen = True
         cfg.dataset_args.remove_polar_hydrogen = True
-    
-    lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
-    lmdb_data_valid = load_dataset(dictionary, mask_idx, 'valid', cfg.dataset_args)
+
+    if cfg.dataset_args.dataset_name == 'unimol':
+        lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
+        lmdb_data_valid = load_dataset(dictionary, mask_idx, 'valid', cfg.dataset_args)
+    elif cfg.dataset_args.dataset_name == 'pcqm':
+        lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
+        lmdb_data_valid = load_pcqm_dataset(dictionary, mask_idx, 'valid', cfg.dataset_args)
         
 
     my_model = UniMolModel(cfg.model_args, dictionary)
@@ -152,18 +156,18 @@ def main():
         logging.info('my_model %s: %s, require_grad = %s' % (name, str(param.size()), str(param.requires_grad)))
     logging.info('#Parameters: %s' % count_parameters(my_model))
 
-    logger = TensorBoardLogger('tb_logs', name='my_mol', version=13)
-
-    checkpoint_callback = ModelCheckpoint(
-        monitor='val_loss',
-        dirpath='./tb_logs/my_mol/version_13/checkpoints',
-        mode='min',
-        save_top_k=1,
-        verbose=True,
-        filename='best-checkpoint'
-    )
+    
 
     if cfg.run_args.init_checkpoint:
+        logger = TensorBoardLogger('tb_logs', name='my_mol', version=13)
+        checkpoint_callback = ModelCheckpoint(
+            monitor='val_loss',
+            dirpath='./tb_logs/my_mol/version_13/checkpoints',
+            mode='min',
+            save_top_k=1,
+            verbose=True,
+            filename='best-checkpoint'
+        )
        
         logging.info('init checkpoint')
         trainer = pl.Trainer(
@@ -175,7 +179,16 @@ def main():
             logger=logger,
             strategy="ddp"
         )
+
     else:
+        logger = TensorBoardLogger('tb_logs', name=cfg.dataset_args.dataset_name)
+        checkpoint_callback = ModelCheckpoint(
+            monitor='val_loss',
+            mode='min',
+            save_top_k=1,
+            verbose=True,
+            filename='best-checkpoint'
+        )
         trainer = pl.Trainer(
             max_epochs=10,
             accelerator='gpu',

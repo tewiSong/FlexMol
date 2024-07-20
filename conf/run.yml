@@ -1,5 +1,5 @@
 dataset_args:
-  dataset_name: unimol
+  dataset_name: pcqm
   data_path:
   max_atoms: 256
 model_args:
@@ -28,7 +28,7 @@ run_args:
   valid_steps: 10000
   val_check_interval: 10000
   num_workers: 0
-  init_checkpoint: /home/stw/plMyMol/tb_logs/my_mol/version_13/checkpoints/best-checkpoint.ckpt
+  init_checkpoint:
   task:
   wd: 0.0001
   only_polar: 0
