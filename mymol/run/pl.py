@@ -4,7 +4,7 @@ import logging
 import os
 import os.path as osp
 import sys
-sys.path.append('/home/stw/MyMol')
+sys.path.append('/home/stw/plMyMol')
 import json
 import datetime
 import torch

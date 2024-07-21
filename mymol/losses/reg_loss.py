@@ -8,13 +8,18 @@ import torch.nn.functional as F
 import pandas as pd
 import numpy as np
 from unicore import metrics
-from unicore.losses import UnicoreLoss, register_loss
+# from unicore.losses import UnicoreLoss, register_loss
+from torch import nn
+from pytorch_lightning.utilities import rank_zero_info
 
 
-@register_loss("finetune_mse")
-class FinetuneMSELoss(UnicoreLoss):
-    def __init__(self, task):
-        super().__init__(task)
+# @register_loss("finetune_mse")
+class FinetuneMSELoss(nn.Module):
+    def __init__(self, mean, std, args):
+        super().__init__()
+        self.mean = mean
+        self.std = std
+        self.args = args
 
     def forward(self, model, sample, reduce=True):
         """Compute the loss for the given sample.
@@ -62,9 +67,9 @@ class FinetuneMSELoss(UnicoreLoss):
         targets = (
             sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
         )
-        if self.task.mean and self.task.std:
-            targets_mean = torch.tensor(self.task.mean, device=targets.device)
-            targets_std = torch.tensor(self.task.std, device=targets.device)
+        if self.mean and self.std:
+            targets_mean = torch.tensor(self.mean, device=targets.device)
+            targets_std = torch.tensor(self.std, device=targets.device)
             targets = (targets - targets_mean) / targets_std
         loss = F.mse_loss(
             predicts,
@@ -123,19 +128,22 @@ class FinetuneMSELoss(UnicoreLoss):
         return is_train
 
 
-@register_loss("finetune_mae")
+# @register_loss("finetune_mae")
 class FinetuneMAELoss(FinetuneMSELoss):
-    def __init__(self, task):
-        super().__init__(task)
+    def __init__(self, mean, std, args):
+        super().__init__()
+        self.mean = mean
+        self.std = std
+        self.args = args
 
     def compute_loss(self, model, net_output, sample, reduce=True):
         predicts = net_output.view(-1, self.args.num_classes).float()
         targets = (
             sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
         )
-        if self.task.mean and self.task.std:
-            targets_mean = torch.tensor(self.task.mean, device=targets.device)
-            targets_std = torch.tensor(self.task.std, device=targets.device)
+        if self.mean and self.std:
+            targets_mean = torch.tensor(self.mean, device=targets.device)
+            targets_std = torch.tensor(self.std, device=targets.device)
             targets = (targets - targets_mean) / targets_std
         loss = F.l1_loss(
             predicts,
@@ -145,25 +153,26 @@ class FinetuneMAELoss(FinetuneMSELoss):
         return loss
 
 
-@register_loss("finetune_smooth_mae")
+# @register_loss("finetune_smooth_mae")
 class FinetuneSmoothMAELoss(FinetuneMSELoss):
-    def __init__(self, task):
-        super().__init__(task)
+    def __init__(self, mean, std, args):
+        super().__init__()
 
     def compute_loss(self, model, net_output, sample, reduce=True):
         predicts = net_output.view(-1, self.args.num_classes).float()
         targets = (
             sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
         )
-        if self.task.mean and self.task.std:
-            targets_mean = torch.tensor(self.task.mean, device=targets.device)
-            targets_std = torch.tensor(self.task.std, device=targets.device)
+        if self.mean and self.std:
+            targets_mean = torch.tensor(self.mean, device=targets.device)
+            targets_std = torch.tensor(self.std, device=targets.device)
             targets = (targets - targets_mean) / targets_std
         loss = F.smooth_l1_loss(
             predicts,
             targets,
             reduction="sum" if reduce else "none",
         )
+        
         return loss
 
     @staticmethod
@@ -196,7 +205,7 @@ class FinetuneSmoothMAELoss(FinetuneMSELoss):
             metrics.log_scalar(f"{split}_agg_mae", agg_mae, sample_size, round=4)
 
 
-@register_loss("finetune_mse_pocket")
+# @register_loss("finetune_mse_pocket")
 class FinetuneMSEPocketLoss(FinetuneMSELoss):
     def __init__(self, task):
         super().__init__(task)
