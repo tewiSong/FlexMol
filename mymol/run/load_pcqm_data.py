@@ -57,7 +57,7 @@ def collate_tokens_2d(
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
     return res
     
-def collate_fn(batch, dict, device):
+def collate_fn(batch, dict, device='cuda'):
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     # src_tokens = batch[:]['net_input.src_tokens']
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
@@ -147,7 +147,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     """
     # split_path = '/home/stw/MyMol/dataset/' + split + '.lmdb'
     # split_path = '/home/stw/dataset/unimol_pretrain/' + split + '.lmdb'
-    split_path = '/home/stw/dataset/pcqm4mv2_rmh/' + split + '.lmdb'
+    split_path = '/home/stw/dataset/pcqm4mv2_alltrain/' +split +'.lmdb'
     # split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
     noise_type = 'uniform'
     noise = 1.0
@@ -291,10 +291,10 @@ if __name__ == "__main__":
         cfg.dataset_args.remove_hydrogen = True
         cfg.dataset_args.remove_polar_hydrogen = True
     
-    lmdb_data = load_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
+    lmdb_data = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary))
     # dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0)
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         print(batch)

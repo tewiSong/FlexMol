@@ -1,0 +1,76 @@
+import pytorch_lightning as pl
+from torch.optim import Adam
+import logging
+import os
+import os.path as osp
+import sys
+sys.path.append('/home/stw/plMyMol')
+import json
+import datetime
+import torch
+import random
+import numpy as np
+from tqdm import tqdm
+# from MyMol.mymol.run.utils import Cfg
+from torch.utils.tensorboard import SummaryWriter
+from torch.utils.data import DataLoader
+from mymol.models import UniMolModel
+import torch.optim as optim
+from mymol.run import load_dataset, collate_fn, Cfg
+from mymol.losses import UniMolLoss
+
+
+import torch.optim.lr_scheduler as lr_scheduler
+
+class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
+    def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
+        self.warm_up_steps = warm_up_steps
+        self.cool_down_rate = cool_down_rate
+        super(WarmUpCoolDownScheduler, self).__init__(optimizer, last_epoch)
+
+    def get_lr(self):
+        if self.last_epoch < self.warm_up_steps:
+            return [base_lr * (self.last_epoch + 1) / self.warm_up_steps for base_lr in self.base_lrs]
+        else:
+            return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
+
+class MyLightningWOValidModule(pl.LightningModule):
+    def __init__(self, model, loss_fn, train_dataset, lr=1e-3, batch_size=32, dictionary=None, warm_up_steps=10000, cool_down_rate=1.4):
+        super(MyLightningWOValidModule, self).__init__()
+        self.model = model
+        self.loss_fn = loss_fn
+        self.lr = lr
+        self.batch_size = batch_size
+        self.train_dataset = train_dataset
+        self.dictionary = dictionary
+        self.warm_up_steps = warm_up_steps
+        self.cool_down_rate = cool_down_rate
+
+    def forward(self, masked_tokens, **x):
+        return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
+
+    def training_step(self, batch, batch_idx):
+        masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
+        # outputs = self(**batch, masked_tokens)
+        outputs = self(masked_tokens=masked_tokens, **batch)
+        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
+        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        return loss
+
+
+    def configure_optimizers(self):
+        # return Adam(self.parameters(), lr=self.lr)
+        optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
+                      betas=(0.9, 0.99), 
+                      eps=1e-6,
+                      weight_decay=0.0001,
+                      lr=self.lr)
+        scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
+        return [optimizer], [scheduler]
+        
+    def train_dataloader(self):
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        return dataloader
+
+    
+

@@ -1,8 +1,8 @@
-dataset_args:
+pretrain_args:
   dataset_name: pcqm
   data_path:
   max_atoms: 256
-model_args:
+  conf_size: 1
   model_name: unimol
   mode: train
   classification_head_name: 
@@ -15,20 +15,46 @@ model_args:
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-run_args:
-  batch_size: 128
+  batch_size: 1024
   eval_batch_size: 256
   learning_rate: 0.0001
   do_train: True
-  do_validate: True
+  do_valid: False
+  save_steps: 10000
   warm_up_steps: 10000
-  cool_down_rate: 1.4
+  cooldown_rate: 1.4
   max_steps: 1000000
   epoch: 20
-  valid_steps: 10000
   val_check_interval: 10000
   num_workers: 0
   init_checkpoint:
-  task:
+  task_name:
   wd: 0.0001
   only_polar: 0
+  device: cuda
+finetune_args:
+  model_path: /home/stw/plMyMol/tb_logs/my_mol/version_12/checkpoints/best-checkpoint.ckpt
+  do_train: True
+  do_validate: True
+  do_test: True
+  init_checkpoint:
+  task_name: qm7dft
+  num_classes: 1
+  conf_size: 11
+  batch_size: 32
+  eval_batch_size: 32
+  learning_rate: 0.0003
+  save_steps: 10000
+  warm_up_steps: 2000
+  cooldown_rate: 1.4
+  max_steps: 1000000
+  epoch: 100
+  valid_steps: 600
+  num_workers: 0
+  init_checkpoint:
+  wd: 0.0001
+  only_polar: 0
+  max_atoms: 256
+  mode: train
+  device: cuda
+  
