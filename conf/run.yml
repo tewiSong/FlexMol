@@ -2,9 +2,12 @@ pretrain_args:
   dataset_name: pcqm
   data_path:
   max_atoms: 256
-  conf_size: 1
+  conf_size: 11
   model_name: unimol
   mode: train
+  train_with_2d: True
+  train_with_3d: True
+  multi_hop_max_dist: 100
   classification_head_name: 
   masked_token_loss: 1
   masked_coord_loss: 5
@@ -15,8 +18,8 @@ pretrain_args:
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-  batch_size: 1024
-  eval_batch_size: 256
+  batch_size: 64
+  eval_batch_size: 64
   learning_rate: 0.0001
   do_train: True
   do_valid: False
@@ -25,7 +28,7 @@ pretrain_args:
   cooldown_rate: 1.4
   max_steps: 1000000
   epoch: 20
-  val_check_interval: 10000
+  valid_steps: 10000
   num_workers: 0
   init_checkpoint:
   task_name:
@@ -33,28 +36,27 @@ pretrain_args:
   only_polar: 0
   device: cuda
 finetune_args:
-  model_path: /home/stw/plMyMol/tb_logs/my_mol/version_12/checkpoints/best-checkpoint.ckpt
+  model_path: /home/stw/MyMol/tensorboard/20240721_171340/pcqm/checkpoint.pt
   do_train: True
   do_validate: True
   do_test: True
   init_checkpoint:
-  task_name: qm7dft
-  num_classes: 1
+  task_name: bbbp
+  num_classes: 2
   conf_size: 11
   batch_size: 32
   eval_batch_size: 32
-  learning_rate: 0.0003
+  learning_rate: 0.0001
   save_steps: 10000
-  warm_up_steps: 2000
+  warm_up_steps: 30000
   cooldown_rate: 1.4
   max_steps: 1000000
-  epoch: 100
-  valid_steps: 600
+  epoch: 40
+  valid_steps: 200
   num_workers: 0
   init_checkpoint:
   wd: 0.0001
   only_polar: 0
-  max_atoms: 256
   mode: train
   device: cuda
   

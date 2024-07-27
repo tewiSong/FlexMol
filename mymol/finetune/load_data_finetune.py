@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/plMyMol')
+sys.path.append('/home/stw/MyMol')
 
 import numpy as np
 from unicore.data import (
@@ -72,6 +72,13 @@ def collate_tokens_2d(
     return res
     
 def collate_fn(batch, dict, device):
+    # if split =='train':
+    #     atoms = [d['atoms'] for d in batch]
+    #     coordinates = [d['coordinates'] for d in batch]
+    #     dataset = {"atoms": atoms, "coordinates": coordinates}
+
+    # else:
+            
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
     src_coord = [d['net_input.src_coord'] for d in batch]
@@ -85,30 +92,30 @@ def collate_fn(batch, dict, device):
     finetune_target = [d['target.finetune_target'] for d in batch]
     finetune_target = torch.tensor(finetune_target)
     # finetune_target = pad_sequence(finetune_target, batch_first=True, padding_value=dict.pad())
-  
+
     smi_name = [d['smi_name'] for d in batch]
-   
+
     net_input, target = {
             "src_tokens": src_tokens.to(device),
             "src_coord": src_coord.to(device),
             "src_distance": src_distance.to(device),
             "src_edge_type": src_edge_type.to(device),
         }, {
-            "tokens_target": finetune_target.to(device),
+            "finetune_target": finetune_target.to(device),
         }
 
     dataset = {"net_input": net_input, "target": target, "smi_name": smi_name,}
-    
+        
     return dataset
 
 
 
-def load_dataset(dictionary, split, args):
+def load_dataset(dictionary, task, split, args):
     """Load a given dataset split.
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/molecular_property_prediction/qm9dft/' + split + '.lmdb'
+    split_path = '/home/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -138,59 +145,48 @@ def load_dataset(dictionary, split, args):
         tgt_dataset = KeyDataset(dataset, "target")
         smi_dataset = KeyDataset(dataset, "smi")
 
-        dataset = RemoveHydrogenDataset(
-            dataset,
-            "atoms",
-            "coordinates",
-            remove_hydrogen,
-            remove_polar_hydrogen,
-        )
+    dataset = RemoveHydrogenDataset(
+        dataset,
+        "atoms",
+        "coordinates",
+        remove_hydrogen,
+        remove_polar_hydrogen,
+    )
 
-        dataset = CroppingDataset(
-            dataset, seed, "atoms", "coordinates", max_atoms
-        )
-        dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
-        src_dataset = KeyDataset(dataset, "atoms")
-        src_dataset = TokenizeDataset(
-            src_dataset, dictionary, max_seq_len=max_seq_len
-        )
-        coord_dataset = KeyDataset(dataset, "coordinates")
+    dataset = CroppingDataset(
+        dataset, seed, "atoms", "coordinates", max_atoms
+    )
+    dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
+    src_dataset = KeyDataset(dataset, "atoms")
+    src_dataset = TokenizeDataset(
+        src_dataset, dictionary, max_seq_len=max_seq_len
+    )
+    coord_dataset = KeyDataset(dataset, "coordinates")
 
-        def PrependAndAppend(dataset, pre_token, app_token):
-            dataset = PrependTokenDataset(dataset, pre_token)
-            return AppendTokenDataset(dataset, app_token)
+    def PrependAndAppend(dataset, pre_token, app_token):
+        dataset = PrependTokenDataset(dataset, pre_token)
+        return AppendTokenDataset(dataset, app_token)
 
-        src_dataset = PrependAndAppend(
-            src_dataset, dictionary.bos(), dictionary.eos()
-        )
+    src_dataset = PrependAndAppend(
+        src_dataset, dictionary.bos(), dictionary.eos()
+    )
 
-        edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
-        coord_dataset = FromNumpyDataset(coord_dataset)
-        coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
-        distance_dataset = DistanceDataset(coord_dataset)
+    edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
+    coord_dataset = FromNumpyDataset(coord_dataset)
+    coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
+    distance_dataset = DistanceDataset(coord_dataset)
 
-        net_input, target = {
-            "src_tokens": src_dataset,
-            "src_coord": coord_dataset,
-            "src_distance": distance_dataset,
-            "src_edge_type": edge_type,
-        }, {
-            "finetune_target": RawLabelDataset(tgt_dataset),
-        }
+    net_input, target = {
+        "src_tokens": src_dataset,
+        "src_coord": coord_dataset,
+        "src_distance": distance_dataset,
+        "src_edge_type": edge_type,
+    }, {
+        "finetune_target": RawLabelDataset(tgt_dataset),
+    }
 
-        dataset = {"net_input": net_input, "target": target, "smi_name": RawArrayDataset(smi_dataset),}
-        dataset = NestedDictionaryDataset(dataset)
-
-        # if not args.no_shuffle and split == "train":
-        #     with data_utils.numpy_seed(seed):
-        #         shuffle = np.random.permutation(len(src_dataset))
-
-        #     self.datasets[split] = SortDataset(
-        #         nest_dataset,
-        #         sort_order=[shuffle],
-        #     )
-        # else:
-        #     self.datasets[split] = nest_dataset
+    dataset = {"net_input": net_input, "target": target, "smi_name": RawArrayDataset(smi_dataset),}
+    dataset = NestedDictionaryDataset(dataset)
     return dataset
         
 
@@ -199,18 +195,20 @@ if __name__ == "__main__":
     dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
     
     cfg = Cfg("run.yml")
-    cfg.dataset_args.seed = 1
-    if cfg.run_args.only_polar > 0:
-        cfg.dataset_args.remove_polar_hydrogen = True
-    elif cfg.run_args.only_polar < 0:
-        cfg.dataset_args.remove_polar_hydrogen = False
+    cfg.finetune_args.seed = 1
+    if cfg.finetune_args.only_polar > 0:
+        cfg.finetune_args.remove_polar_hydrogen = True
+    elif cfg.finetune_args.only_polar < 0:
+        cfg.finetune_args.remove_polar_hydrogen = False
     else:
-        cfg.dataset_args.remove_hydrogen = True
-        cfg.dataset_args.remove_polar_hydrogen = True
+        cfg.finetune_args.remove_hydrogen = True
+        cfg.finetune_args.remove_polar_hydrogen = True
+
+    split = 'train'
     
-    lmdb_data = load_dataset(dictionary, 'valid', cfg.dataset_args)
+    lmdb_data = load_dataset(dictionary, 'qm7dft', split=split, args=cfg.finetune_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         print(batch)

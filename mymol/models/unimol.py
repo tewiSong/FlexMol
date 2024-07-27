@@ -6,130 +6,128 @@ import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-# from unicore import utils
-# from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
+from unicore import utils
+from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.modules import LayerNorm, init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
-from mymol.models import utils
-# from typing import Dict, Any, List
+from typing import Dict, Any, List
 from torch import nn
-import pytorch_lightning as pl
 
 
 logger = logging.getLogger(__name__)
 
 
-# @register_model("unimol")
-class UniMolModel(nn.Module):
-    # @staticmethod
-    # def add_args(parser):
-    #     """Add model-specific arguments to the parser."""
-    #     parser.add_argument(
-    #         "--encoder-layers", type=int, metavar="L", help="num encoder layers"
-    #     )
-    #     parser.add_argument(
-    #         "--encoder-embed-dim",
-    #         type=int,
-    #         metavar="H",
-    #         help="encoder embedding dimension",
-    #     )
-    #     parser.add_argument(
-    #         "--encoder-ffn-embed-dim",
-    #         type=int,
-    #         metavar="F",
-    #         help="encoder embedding dimension for FFN",
-    #     )
-    #     parser.add_argument(
-    #         "--encoder-attention-heads",
-    #         type=int,
-    #         metavar="A",
-    #         help="num encoder attention heads",
-    #     )
-    #     parser.add_argument(
-    #         "--activation-fn",
-    #         choices=utils.get_available_activation_fns(),
-    #         help="activation function to use",
-    #     )
-    #     parser.add_argument(
-    #         "--pooler-activation-fn",
-    #         choices=utils.get_available_activation_fns(),
-    #         help="activation function to use for pooler layer",
-    #     )
-    #     parser.add_argument(
-    #         "--emb-dropout",
-    #         type=float,
-    #         metavar="D",
-    #         help="dropout probability for embeddings",
-    #     )
-    #     parser.add_argument(
-    #         "--dropout", type=float, metavar="D", help="dropout probability"
-    #     )
-    #     parser.add_argument(
-    #         "--attention-dropout",
-    #         type=float,
-    #         metavar="D",
-    #         help="dropout probability for attention weights",
-    #     )
-    #     parser.add_argument(
-    #         "--activation-dropout",
-    #         type=float,
-    #         metavar="D",
-    #         help="dropout probability after activation in FFN",
-    #     )
-    #     parser.add_argument(
-    #         "--pooler-dropout",
-    #         type=float,
-    #         metavar="D",
-    #         help="dropout probability in the masked_lm pooler layers",
-    #     )
-    #     parser.add_argument(
-    #         "--max-seq-len", type=int, help="number of positional embeddings to learn"
-    #     )
-    #     parser.add_argument(
-    #         "--post-ln", type=bool, help="use post layernorm or pre layernorm"
-    #     )
-    #     parser.add_argument(
-    #         "--masked-token-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="mask loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--masked-dist-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="masked distance loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--masked-coord-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="masked coord loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--x-norm-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="x norm loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--delta-pair-repr-norm-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="delta encoder pair repr norm loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--masked-coord-dist-loss",
-    #         type=float,
-    #         metavar="D",
-    #         help="masked coord dist loss ratio",
-    #     )
-    #     parser.add_argument(
-    #         "--mode",
-    #         type=str,
-    #         default="train",
-    #         choices=["train", "infer"],
-    #     )
+@register_model("unimol")
+class UniMolModel(BaseUnicoreModel):
+    @staticmethod
+    def add_args(parser):
+        """Add model-specific arguments to the parser."""
+        parser.add_argument(
+            "--encoder-layers", type=int, metavar="L", help="num encoder layers"
+        )
+        parser.add_argument(
+            "--encoder-embed-dim",
+            type=int,
+            metavar="H",
+            help="encoder embedding dimension",
+        )
+        parser.add_argument(
+            "--encoder-ffn-embed-dim",
+            type=int,
+            metavar="F",
+            help="encoder embedding dimension for FFN",
+        )
+        parser.add_argument(
+            "--encoder-attention-heads",
+            type=int,
+            metavar="A",
+            help="num encoder attention heads",
+        )
+        parser.add_argument(
+            "--activation-fn",
+            choices=utils.get_available_activation_fns(),
+            help="activation function to use",
+        )
+        parser.add_argument(
+            "--pooler-activation-fn",
+            choices=utils.get_available_activation_fns(),
+            help="activation function to use for pooler layer",
+        )
+        parser.add_argument(
+            "--emb-dropout",
+            type=float,
+            metavar="D",
+            help="dropout probability for embeddings",
+        )
+        parser.add_argument(
+            "--dropout", type=float, metavar="D", help="dropout probability"
+        )
+        parser.add_argument(
+            "--attention-dropout",
+            type=float,
+            metavar="D",
+            help="dropout probability for attention weights",
+        )
+        parser.add_argument(
+            "--activation-dropout",
+            type=float,
+            metavar="D",
+            help="dropout probability after activation in FFN",
+        )
+        parser.add_argument(
+            "--pooler-dropout",
+            type=float,
+            metavar="D",
+            help="dropout probability in the masked_lm pooler layers",
+        )
+        parser.add_argument(
+            "--max-seq-len", type=int, help="number of positional embeddings to learn"
+        )
+        parser.add_argument(
+            "--post-ln", type=bool, help="use post layernorm or pre layernorm"
+        )
+        parser.add_argument(
+            "--masked-token-loss",
+            type=float,
+            metavar="D",
+            help="mask loss ratio",
+        )
+        parser.add_argument(
+            "--masked-dist-loss",
+            type=float,
+            metavar="D",
+            help="masked distance loss ratio",
+        )
+        parser.add_argument(
+            "--masked-coord-loss",
+            type=float,
+            metavar="D",
+            help="masked coord loss ratio",
+        )
+        parser.add_argument(
+            "--x-norm-loss",
+            type=float,
+            metavar="D",
+            help="x norm loss ratio",
+        )
+        parser.add_argument(
+            "--delta-pair-repr-norm-loss",
+            type=float,
+            metavar="D",
+            help="delta encoder pair repr norm loss ratio",
+        )
+        parser.add_argument(
+            "--masked-coord-dist-loss",
+            type=float,
+            metavar="D",
+            help="masked coord dist loss ratio",
+        )
+        parser.add_argument(
+            "--mode",
+            type=str,
+            default="train",
+            choices=["train", "infer"],
+        )
 
     def __init__(self, args, dictionary):
         super().__init__()
@@ -137,7 +135,7 @@ class UniMolModel(nn.Module):
         self.args = args
         self.padding_idx = dictionary.pad()
         self.embed_tokens = nn.Embedding(
-            len(dictionary)+1, args.encoder_embed_dim, self.padding_idx
+            len(dictionary), args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
         self.encoder = TransformerEncoderWithPair(
@@ -153,6 +151,7 @@ class UniMolModel(nn.Module):
             activation_fn=args.activation_fn,
             no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
         )
+        
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
                 embed_dim=args.encoder_embed_dim,
@@ -162,11 +161,25 @@ class UniMolModel(nn.Module):
             )
 
         K = 128
+       
         n_edge_type = len(dictionary) * len(dictionary) 
-        self.gbf_proj = NonLinearHead(
-            K, args.encoder_attention_heads, args.activation_fn
-        )
-        self.gbf = GaussianLayer(K, n_edge_type)
+        
+
+        # stw: add
+        if self.args.train_with_2d:
+            self.adj_feature_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
+            self.spd_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
+            self.multi_hop_max_dist = args.multi_hop_max_dist
+            self.edge_encoder = nn.Embedding(15 + 1, K, padding_idx=0)
+            self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
+
+        if self.args.train_with_3d:
+            self.gbf_proj = NonLinearHead(K, args.encoder_attention_heads, args.activation_fn)
+            self.gbf = GaussianLayer(K, n_edge_type)
+        # stw: end
+
+        
+        self.num_heads = K
 
         if args.masked_coord_loss > 0:
             self.pair2coord_proj = NonLinearHead(
@@ -177,12 +190,14 @@ class UniMolModel(nn.Module):
                 args.encoder_attention_heads, args.activation_fn
             )
         self.classification_heads = nn.ModuleDict()
+        if args.task_name is not None:
+            self.register_classification_head(name=args.task_name, num_classes=args.num_classes)
         self.apply(init_bert_params)
 
-    # @classmethod
-    # def build_model(cls, args, task):
-    #     """Build a new model instance."""
-    #     return cls(args, task.dictionary)
+    @classmethod
+    def build_model(cls, args, task):
+        """Build a new model instance."""
+        return cls(args, task.dictionary)
 
     def forward(
         self,
@@ -190,6 +205,11 @@ class UniMolModel(nn.Module):
         src_distance,
         src_coord,
         src_edge_type,
+        # stw: add 2d
+        src_adj_feat,
+        src_edge_input,
+        src_spatial_pos,
+        #
         encoder_masked_tokens=None,
         features_only=False,
         classification_head_name=None,
@@ -204,23 +224,78 @@ class UniMolModel(nn.Module):
             padding_mask = None
         x = self.embed_tokens(src_tokens)
 
-        def get_dist_features(dist, et):
-            n_node = dist.size(-1)
-            gbf_feature = self.gbf(dist, et)
-            gbf_result = self.gbf_proj(gbf_feature)
-            graph_attn_bias = gbf_result
-            graph_attn_bias = graph_attn_bias.permute(0, 3, 1, 2).contiguous()
-            graph_attn_bias = graph_attn_bias.view(-1, n_node, n_node)
-            return graph_attn_bias
 
-        graph_attn_bias = get_dist_features(src_distance, src_edge_type)
+
+        if self.args.train_with_3d:
+            def get_dist_features(dist, et):
+                n_node = dist.size(-1) # 19
+                gbf_feature = self.gbf(dist, et)  # torch.Size([4, 19, 19, 128])
+                gbf_result = self.gbf_proj(gbf_feature)  # torch.Size([4, 19, 19, 64])
+                graph_attn_bias = gbf_result
+                graph_attn_bias = graph_attn_bias.permute(0, 3, 1, 2).contiguous()  # torch.Size([4, 64, 19, 19])
+                graph_attn_bias = graph_attn_bias.view(-1, n_node, n_node)  # torch.Size([256, 19, 19])
+                return graph_attn_bias
+            graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
+        
+        if self.args.train_with_2d:
+            def get_2d_features(edge_input):
+                spatial_pos_ = src_spatial_pos.clone()
+                spatial_pos_[spatial_pos_ == 0] = 1  # set pad to 1
+                # set 1 to 1, x > 1 to x - 1
+                spatial_pos_ = torch.where(spatial_pos_ > 1, spatial_pos_ - 1, spatial_pos_)
+                if self.multi_hop_max_dist > 0:
+                    spatial_pos_ = spatial_pos_.clamp(0, self.multi_hop_max_dist)
+                    edge_input = edge_input[:, :, :, :self.multi_hop_max_dist, :]
+
+                bsz,n_node,_,dist, feature_nums = edge_input.size()
+                edge_input = self.edge_encoder(edge_input).mean(-2) # 4,19,19,dist,128
+
+                max_dist = edge_input.size(-2)
+                edge_input_flat = edge_input.permute(
+                    3, 0, 1, 2, 4).reshape(max_dist, -1, self.num_heads) # torch.Size([11, 1296, 128])
+                edge_input_flat = torch.bmm(edge_input_flat, self.edge_dis_encoder.weight.reshape(
+                    -1, self.num_heads, self.num_heads)[:max_dist, :, :])  # # torch.Size([11, 1296, 128])
+                edge_input = edge_input_flat.reshape(
+                    max_dist, bsz, n_node, n_node, self.num_heads).permute(1, 2, 3, 0, 4)  # torch.Size([4, 18, 18, 11, 128])
+                edge_input = (edge_input.sum(-2) /
+                                (spatial_pos_.float().unsqueeze(-1)))  # torch.Size([4, 18, 18, 128])
+                edge_input = self.spd_proj(edge_input) # # 4,19,19, 64
+                edge_input = edge_input.permute(0, 3, 1, 2)  # 4,64,19,19
+                edge_input = edge_input.reshape(-1, n_node, n_node) 
+                return edge_input
+
+
+            def get_2d_adj_features(edge_input):
+                n_node = edge_input.size(1)
+                edge_input = self.edge_encoder(edge_input)  # torch.Size([4, 19, 19, 3, 128])
+                edge_input_result = self.adj_feature_proj(edge_input) # [4, 19, 19, 3, 64]
+                edge_input = edge_input_result.mean(-2)
+                edge_input = edge_input.permute(0, 3, 1, 2)
+                edge_input = edge_input.reshape(-1, n_node, n_node) 
+            
+                return edge_input
+
+            graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
+
+        
+        if self.args.train_with_2d and self.args.train_with_3d:
+            graph_attn_bias = graph_attn_bias_2d + graph_attn_bias_3d
+        elif self.args.train_with_2d:
+            graph_attn_bias = graph_attn_bias_2d 
+        else:
+            graph_attn_bias = graph_attn_bias_3d
+
+        # stw end
+
+        # transformer_with_pair_repr
         (
-            encoder_rep,
-            encoder_pair_rep,
-            delta_encoder_pair_rep,
+            encoder_rep,  # torch.Size([4, 19, 512])
+            encoder_pair_rep,  # torch.Size([4, 19, 19, 64])
+            delta_encoder_pair_rep,  #  # torch.Size([4, 19, 19, 64])
             x_norm,
             delta_encoder_pair_rep_norm,
         ) = self.encoder(x, padding_mask=padding_mask, attn_mask=graph_attn_bias)
+
         encoder_pair_rep[encoder_pair_rep == float("-inf")] = 0
 
         encoder_distance = None
@@ -290,45 +365,6 @@ class UniMolModel(nn.Module):
 
     def get_num_updates(self):
         return self._num_updates
-    
-    # def training_step(self, batch, batch_idx):
-    #     utils.set_task(self)
-    #     output = self(batch)
-    #     total_loss = sum([v for k, v in output.items() if "loss" in k])
-
-    #     return total_loss
-
-    # def training_epoch_end(self, outs):
-    #     utils.epoch_wrapup(self)
-
-    # def validation_step(self, batch, batch_idx):
-    #     utils.set_task(self)
-    #     output = self(batch)
-
-    # def validation_epoch_end(self, outs):
-    #     utils.epoch_wrapup(self)
-
-    # def test_step(self, batch, batch_idx):
-    #     utils.set_task(self)
-    #     output = self(batch)
-    #     ret = dict()
-
-    #     if self.hparams.config["loss_names"]["vqa"] > 0:
-    #         ret.update(objectives.vqa_test_step(self, batch, output))
-
-    #     return ret
-
-    # def test_epoch_end(self, outs):
-    #     model_name = self.hparams.config["load_path"].split("/")[-1][:-5]
-
-    #     if self.hparams.config["loss_names"]["vqa"] > 0:
-    #         objectives.vqa_test_wrapup(outs, model_name, self.hparams.config["log_dir"])
-    #     vlmo_utils.epoch_wrapup(self)
-
-    # def configure_optimizers(self):
-    #     return vlmo_utils.set_schedule(self)
-
-
 
 
 class MaskLMHead(nn.Module):
@@ -337,14 +373,8 @@ class MaskLMHead(nn.Module):
     def __init__(self, embed_dim, output_dim, activation_fn, weight=None):
         super().__init__()
         self.dense = nn.Linear(embed_dim, embed_dim)
-        activation_map = {
-        "relu": nn.ReLU(),
-        "gelu": nn.GELU(),
-        "tanh": nn.Tanh()
-        }
-        # self.activation_fn = utils.get_activation_fn(activation_fn)
-        self.activation_fn = activation_map[activation_fn]
-        self.layer_norm = nn.LayerNorm(embed_dim)
+        self.activation_fn = utils.get_activation_fn(activation_fn)
+        self.layer_norm = LayerNorm(embed_dim)
 
         if weight is None:
             weight = nn.Linear(embed_dim, output_dim, bias=False).weight
@@ -378,13 +408,7 @@ class ClassificationHead(nn.Module):
     ):
         super().__init__()
         self.dense = nn.Linear(input_dim, inner_dim)
-        # self.activation_fn = utils.get_activation_fn(activation_fn)
-        activation_map = {
-        "relu": nn.ReLU(),
-        "gelu": nn.GELU(),
-        "tanh": torch.Tanh()
-        }
-        self.activation_fn = activation_map[activation_fn]
+        self.activation_fn = utils.get_activation_fn(activation_fn)
         self.dropout = nn.Dropout(p=pooler_dropout)
         self.out_proj = nn.Linear(inner_dim, num_classes)
 
@@ -412,14 +436,7 @@ class NonLinearHead(nn.Module):
         hidden = input_dim if not hidden else hidden
         self.linear1 = nn.Linear(input_dim, hidden)
         self.linear2 = nn.Linear(hidden, out_dim)
-        # self.activation_fn = utils.get_activation_fn(activation_fn)
-        activation_map = {
-        "relu": nn.ReLU(),
-        "gelu": nn.GELU(),
-        "tanh": nn.Tanh()
-        }
-        self.activation_fn = activation_map[activation_fn]
-        
+        self.activation_fn = utils.get_activation_fn(activation_fn)
 
     def forward(self, x):
         x = self.linear1(x)
@@ -438,13 +455,7 @@ class DistanceHead(nn.Module):
         self.dense = nn.Linear(heads, heads)
         self.layer_norm = nn.LayerNorm(heads)
         self.out_proj = nn.Linear(heads, 1)
-        # self.activation_fn = utils.get_activation_fn(activation_fn)
-        activation_map = {
-        "relu": nn.ReLU(),
-        "gelu": nn.GELU(),
-        "tanh": nn.Tanh()
-        }
-        self.activation_fn = activation_map[activation_fn]
+        self.activation_fn = utils.get_activation_fn(activation_fn)
 
     def forward(self, x):
         bsz, seq_len, seq_len, _ = x.size()
@@ -455,7 +466,7 @@ class DistanceHead(nn.Module):
         x = self.out_proj(x).view(bsz, seq_len, seq_len)
         x = (x + x.transpose(-1, -2)) * 0.5
         return x
-    
+
 
 @torch.jit.script
 def gaussian(x, mean, std):
@@ -487,7 +498,7 @@ class GaussianLayer(nn.Module):
         return gaussian(x.float(), mean, std).type_as(self.means.weight)
 
 
-# @register_model_architecture("unimol", "unimol")
+@register_model_architecture("unimol", "unimol")
 def base_architecture(args):
     args.encoder_layers = getattr(args, "encoder_layers", 15)
     args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
@@ -509,7 +520,7 @@ def base_architecture(args):
     args.delta_pair_repr_norm_loss = getattr(args, "delta_pair_repr_norm_loss", -1.0)
 
 
-# @register_model_architecture("unimol", "unimol_base")
-# def unimol_base_architecture(args):
-#     base_architecture(args)
+@register_model_architecture("unimol", "unimol_base")
+def unimol_base_architecture(args):
+    base_architecture(args)
 
