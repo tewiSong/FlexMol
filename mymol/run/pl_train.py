@@ -55,35 +55,6 @@ def set_logger(args):
     logging.getLogger('').addHandler(console)
 
 
-def save_model(model, optimizer, save_variable_list, pretrain_args, argparse_dict):
-    """
-    Save the parameters of the model and the optimizer,
-    as well as some other variables such as step and learning_rate
-    """
-    with open(os.path.join(pretrain_args.log_path, 'config.json'), 'w') as fjson:
-        json.dump(argparse_dict, fjson)
-
-    torch.save({
-        **save_variable_list,
-        'model_state_dict': model.state_dict(),
-        'optimizer_state_dict': optimizer.state_dict()},
-        os.path.join(pretrain_args.save_path, 'checkpoint.pt')
-    )
-
-
-
-
-def seed_torch(seed=42):
-    random.seed(seed)
-    os.environ['PYTHONHASHSEED'] = str(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
-    torch.backends.cudnn.enabled = True
-
 
 def count_parameters(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -91,30 +62,21 @@ def count_parameters(model):
 
 def main():
     seed = random.randint(0, 1000000)
-    seed_torch(seed)
+    pl.seed_everything(seed)
 
     cfg = Cfg("run.yml")
     cfg.pretrain_args.seed = seed
-    cfg.pretrain_args.seed = seed
-    # cuda setting
-    # device = torch.device('cuda:' + str(cfg.pretrain_args.gpu)) if torch.cuda.is_available() else torch.device('cpu')
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(0)
-        # torch.cuda.set_device(cfg.pretrain_args.gpu)
-    # cfg.pretrain_args.device = device
 
-    current_time = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    cfg.pretrain_args.save_path = f'tensorboard/{current_time}/{cfg.pretrain_args.dataset_name}'
-    cfg.pretrain_args.log_path = f'log/{current_time}/{cfg.pretrain_args.dataset_name}'
+    # current_time = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    # cfg.pretrain_args.save_path = f'tensorboard/{current_time}/{cfg.pretrain_args.dataset_name}'
+    # cfg.pretrain_args.log_path = f'log/{current_time}/{cfg.pretrain_args.dataset_name}'
 
-    if not osp.isdir(cfg.pretrain_args.save_path):
-        os.makedirs(cfg.pretrain_args.save_path)
-    if not osp.isdir(cfg.pretrain_args.log_path):
-        os.makedirs(cfg.pretrain_args.log_path)
+    # if not osp.isdir(cfg.pretrain_args.save_path):
+    #     os.makedirs(cfg.pretrain_args.save_path)
+    # if not osp.isdir(cfg.pretrain_args.log_path):
+    #     os.makedirs(cfg.pretrain_args.log_path)
 
-    set_logger(cfg.pretrain_args)
-    summary_writer = SummaryWriter(log_dir=cfg.pretrain_args.save_path)
+    
 
     hparam_dict = {}
     for group, hparam in cfg.__dict__.items():
@@ -126,9 +88,6 @@ def main():
     # data_dir = osp.join('data', cfg.pretrain_args.dataset)
     # processed_path = osp.join(data_dir, 'processed')
     dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
-    
-
-    # add mask token
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_args.only_polar > 0:
@@ -149,14 +108,9 @@ def main():
 
     elif cfg.pretrain_args.dataset_name == 'pcqm':
         lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
-        lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, lr=cfg.pretrain_args.learning_rate, batch_size=cfg.pretrain_args.batch_size, dictionary=dictionary, warm_up_steps=cfg.pretrain_args.warm_up_steps, cool_down_rate=cfg.pretrain_args.cooldown_rate)
+        lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, lr=cfg.pretrain_args.learning_rate, batch_size=cfg.pretrain_args.batch_size, dictionary=dictionary, warm_up_steps=cfg.pretrain_args.warm_up_steps, cool_down_rate=cfg.pretrain_args.cooldown_rate, epoch=cfg.pretrain_args.epoch)
 
         
-
-    
-    
-        
-    # my_model = my_model.to(device)
 
     logging.info(f'[Training] Seed: {seed}')
     logging.info('Model Parameter Configuration:')
@@ -191,6 +145,8 @@ def main():
 
     else:
         logger = TensorBoardLogger('tb_logs', name=cfg.pretrain_args.dataset_name)
+        cfg.pretrain_args.log_path = f'log/version_{logger.version}/{cfg.pretrain_args.dataset_name}'
+        set_logger(cfg.pretrain_args)
         lr_monitor = LearningRateMonitor(logging_interval='step')
         if cfg.pretrain_args.dataset_name == 'unimol':
             checkpoint_callback = ModelCheckpoint(
@@ -217,7 +173,7 @@ def main():
                 filename='best-checkpoint'
             )
             trainer = pl.Trainer(
-                max_epochs=20,
+                max_epochs=cfg.pretrain_args.epoch,
                 accelerator='gpu',
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,

@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 sys.path.append('/home/stw/MyMol')
+# os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 
 import numpy as np
 from unicore.data import (
@@ -33,7 +34,27 @@ import torch
 from typing import List, NamedTuple
 from utils import Cfg
 
+# from unicore.data import Dictionary
+# from functools import lru_cache
+# from . import BaseWrapperDataset
 
+# class TokenizeDataset2D(BaseWrapperDataset):
+#     def __init__(
+#         self,
+#         dataset: torch.utils.data.Dataset,
+#         dictionary: Dictionary,
+#         max_seq_len: int=512,
+#     ):
+#         self.dataset = dataset
+#         self.dictionary = dictionary
+#         self.max_seq_len = max_seq_len
+
+#     @lru_cache(maxsize=16)
+#     def __getitem__(self, index: int):
+#         raw_data = self.dataset[index]
+#         assert len(raw_data) < self.max_seq_len and len(raw_data) > 0
+#         tokenized_data = [torch.from_numpy(self.dictionary.vec_index(seq)).long() for seq in raw_data]
+#         return tokenized_data
     
 def collate_tokens_2d(
     values,
@@ -56,18 +77,71 @@ def collate_tokens_2d(
     for i, v in enumerate(values):
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
     return res
+
+def pad_adj_tensor(adj_tensor, max_num_atoms):
+    """
+    对邻接张量进行填充，使其形状一致。
+
+    参数:
+    adj_tensor (np.ndarray): 形状为 (num_atoms, num_atoms, 3) 的邻接张量。
+    max_num_atoms (int): 填充后的张量的最大原子数。
+
+    返回:
+    padded_adj_tensor (np.ndarray): 填充后的邻接张量，形状为 (max_num_atoms, max_num_atoms, 3)。
+    """
+    num_atoms = adj_tensor.shape[0]
+    padded_adj_tensor = np.zeros((max_num_atoms, max_num_atoms, 3))
+
+    padded_adj_tensor[:num_atoms, :num_atoms, :] = adj_tensor
+
+    return padded_adj_tensor
+
+def collate_adj_tensor(batch, max_num_atoms):
+    """
+    对一个批次中的数据进行填充，使其形状一致。
+
+    参数:
+    batch (list): 批次中的数据列表，每个元素是一个包含 adj_tensor 的字典。
+
+    返回:
+    batch_adj_tensors (torch.Tensor): 填充后的批次邻接张量，形状为 (batch_size, max_num_atoms, max_num_atoms, 3)。
+    """
+    # max_num_atoms = max(item['net_input.src_adj_feat'].shape[0] for item in batch)  
+    batch_adj_tensors = [pad_adj_tensor(item['net_input.src_adj_feat'], max_num_atoms) for item in batch]
+ 
+    # batch_adj_tensors = torch.tensor(batch_adj_tensors, dtype=torch.float32)
+    batch_adj_tensors_np = np.array(batch_adj_tensors, dtype=np.int64 )
+    batch_adj_tensors = torch.tensor(batch_adj_tensors_np, dtype=torch.long)
+    return batch_adj_tensors
+
+def pad_3d_unsqueeze(x, padlen1, padlen2, padlen3):
+    x = x + 1
+    xlen1, xlen2, xlen3, xlen4 = x.size()
+    if xlen1 < padlen1 or xlen2 < padlen2 or xlen3 < padlen3:
+        new_x = x.new_zeros([padlen1, padlen2, padlen3, xlen4], dtype=x.dtype)
+        new_x[:xlen1, :xlen2, :xlen3, :] = x
+        x = new_x
+    return x.unsqueeze(0)
+
     
-def collate_fn(batch, dict, device='cuda'):
+def collate_with2d_fn(batch, dict, device='cuda'):
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     # src_tokens = batch[:]['net_input.src_tokens']
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
     src_coord = [d['net_input.src_coord'] for d in batch]
     src_coord = pad_sequence(src_coord, batch_first=True, padding_value=0)
-    # src_distance = []
-    # for d in batch:
-    #     tmp = d['net_input.src_coord']
-    #     src_distance.append(tmp.unsqueeze(0))
-    # print(src_distance)
+    
+    max_num_atoms = max(item['net_input.src_adj_feat'].shape[0] for item in batch)  
+    max_dist = max(d['net_input.src_edge_input'].size(-2) for d in batch)
+    src_edge_input = torch.cat([pad_3d_unsqueeze(
+        d['net_input.src_edge_input'], max_num_atoms, max_num_atoms, max_dist) for d in batch])
+    src_adj_feat = collate_adj_tensor(batch, max_num_atoms)
+
+    src_spatial_pos = [d['net_input.src_spatial_pos'] for d in batch]
+    src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
+
+
+    
     src_distance = [d['net_input.src_distance'] for d in batch]
     src_distance = collate_tokens_2d(src_distance, pad_idx=0)
     src_edge_type = [d['net_input.src_edge_type'] for d in batch]
@@ -92,6 +166,9 @@ def collate_fn(batch, dict, device='cuda'):
             "src_coord": src_coord.to(device),
             "src_distance": src_distance.to(device),
             "src_edge_type": src_edge_type.to(device),
+            "src_adj_feat": src_adj_feat.to(device),
+            "src_edge_input":src_edge_input.to(device),
+            "src_spatial_pos":src_spatial_pos.to(device)
         }, {
             "tokens_target": tokens_target.to(device),
             "distance_target": distance_target.to(device),
@@ -104,51 +181,15 @@ def collate_fn(batch, dict, device='cuda'):
     return dataset
 
 
-# def read_dicts_from_lmdb(lmdb_path):
-#     env = env = lmdb.open(
-#             lmdb_path,
-#             subdir=False,
-#             readonly=True,
-#             lock=False,
-#             readahead=False,
-#             meminit=False,
-#             max_readers=256,
-#         )
-#     dicts = []
-#     i = 0
-#     with env.begin() as txn:
-#         cursor = txn.cursor()
-#         for key, value in cursor:
-#             if i == 500:
-#                 break
-#             data_dict = pickle.loads(value)
-#             dicts.append(data_dict)
-#             i += 1
-#     env.close() 
-#     return dicts
-
-# def store_dicts_in_lmdb(dicts, lmdb_path):
-#     # Open an LMDB environment
-#     env = lmdb.open(lmdb_path, subdir=False, lock=False,map_size=10**10)  # 10 GB for example
-#     with env.begin(write=True) as txn:
-#         for i, data_dict in enumerate(dicts):
-#             # Serialize the dictionary using pickle
-#             data_bytes = pickle.dumps(data_dict)
-#             # Store the serialized data in LMDB
-#             txn.put(f'dict_{i}'.encode(), data_bytes)
-#     env.close()
-#     print(f"Stored {len(dicts)} dictionaries in {lmdb_path}")
-
 
 def load_pcqm_dataset(dictionary, mask_idx, split, args):
     """Load a given dataset split.
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    # split_path = '/home/stw/MyMol/dataset/' + split + '.lmdb'
-    # split_path = '/home/stw/dataset/unimol_pretrain/' + split + '.lmdb'
-    split_path = '/home/stw/dataset/pcqm4mv2_alltrain/' +split +'.lmdb'
-    # split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
+    split_path = '/home/stw/dataset/pcqm4m_2d3d_train.lmdb'
+    # split_path = '/home/stw/dataset/pcqm_2d3d/' + split + '.lmdb'
+
     noise_type = 'uniform'
     noise = 1.0
     seed = args.seed
@@ -162,27 +203,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
 
     def one_dataset(raw_dataset, coord_seed, mask_seed):
    
-        # raw_dataset = Add2DConformerDataset(
-        #     raw_dataset, "smi", "atoms", "coordinates"
-        # )
         smi_dataset = KeyDataset(raw_dataset, "smi")
-
-        # dataset = ConformerSampleDataset(
-        #     raw_dataset, coord_seed, "atoms", "coordinates"
-        # )
-
-        # 确保atoms数==coordinates数
-        # dataset = AtomTypeDataset(raw_dataset, dataset)
-       
-        # dataset = RemoveHydrogenDataset(
-        #     raw_dataset,
-        #     "atoms",
-        #     "coordinates",
-        #     remove_hydrogen,
-        #     remove_polar_hydrogen,
-        # )
-        # 检查原子数量是否超过限制
-        # 如果dataset[index]['atoms']>max_atoms 在max_atoms范围内随机采样
         dataset = CroppingDataset(
             raw_dataset, seed, "atoms", "coordinates", max_atoms
         )
@@ -197,9 +218,25 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         # token_dataset[0] = tensor([ 4,  6,  4,  4,  4,  4,  4,  5,  4,  4,  4,  4,  4,  4,  4,  4,  4,  6,
         # 4,  4,  5,  4,  7,  5,  4,  6,  4,  4,  4, 11,  4,  4, 11,  4,  6,  4])
         coord_dataset = KeyDataset(dataset, "coordinates")
+
+        # stw: add 2d
+        # edge_feat_dataset = KeyDataset(dataset, "edge_feat") # edge_feat_dataset[0].shape=(40,3)
+        # edge_index_dataset = KeyDataset(dataset, "edge_index") # edge_index_dataset[0].shape=(2,40)
+        adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
+        edge_input_dataset = KeyDataset(dataset, "edge_input")
+        spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
+        
+        # token_edge_index_dataset = TokenizeDataset2D(
+        #     edge_index_dataset, dictionary, max_seq_len=max_seq_len
+        # )
         expand_dataset = MaskPointsDataset(
             token_dataset,
             coord_dataset,
+            # edge_index_dataset,
+            # edge_feat_dataset,
+            adj_tensor_dataset,
+            edge_input_dataset,
+            spatial_pos_dataset,
             dictionary,
             pad_idx=dictionary.pad(),
             mask_idx=mask_idx,
@@ -218,6 +255,9 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         encoder_token_dataset = KeyDataset(expand_dataset, "atoms")
         encoder_target_dataset = KeyDataset(expand_dataset, "targets")
         encoder_coord_dataset = KeyDataset(expand_dataset, "coordinates")
+        encoder_adj_feat_dataset = KeyDataset(expand_dataset, "adj_tensor")
+        encoder_edge_input_dataset = KeyDataset(expand_dataset, "edge_input")
+        encoder_spatial_pos_dataset = KeyDataset(expand_dataset,"spatial_pos")
 
         src_dataset = PrependAndAppend(
             encoder_token_dataset, dictionary.bos(), dictionary.eos()
@@ -227,42 +267,22 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         )
         encoder_coord_dataset = PrependAndAppend(encoder_coord_dataset, 0.0, 0.0)
         encoder_distance_dataset = DistanceDataset(encoder_coord_dataset)
+        # src_dataset[0]=tensor([ 1,  4,  4,  4,  4,  4,  4,  4, 30,  4,  4,  4,  4,  4,  4,  4,  5, 30, 6,  2]) # mask_idx=30
+        edge_type = EdgeTypeDataset(src_dataset, len(dictionary)) # edge_type=len(dictionary)=31 edge_type[0].shape=[20,20] max<=31*31
+        coord_dataset = FromNumpyDataset(coord_dataset) #shape=[18,3]
+        coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0) # shape[20,3] [ 0.0000,  0.0000,  0.0000],at head and tail
 
-        edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
-        coord_dataset = FromNumpyDataset(coord_dataset)
-        coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
-        distance_dataset = DistanceDataset(coord_dataset)
+        distance_dataset = DistanceDataset(coord_dataset) # shape[20,20]
     
-        # return {
-        #     "src_tokens": RightPadDataset(
-        #         src_dataset,
-        #         pad_idx=dictionary.pad(),
-        #     ),
-        #     "src_coord": RightPadDatasetCoord(
-        #         encoder_coord_dataset,
-        #         pad_idx=0,
-        #     ),
-        #     "src_distance": RightPadDataset2D(
-        #         encoder_distance_dataset,
-        #         pad_idx=0,
-        #     ),
-        #     "src_edge_type": RightPadDataset2D(
-        #         edge_type,
-        #         pad_idx=0,
-        #     ),
-        # }, {
-        #     "tokens_target": RightPadDataset(
-        #         tgt_dataset, pad_idx=dictionary.pad()
-        #     ),
-        #     "distance_target": RightPadDataset2D(distance_dataset, pad_idx=0),
-        #     "coord_target": RightPadDatasetCoord(coord_dataset, pad_idx=0),
-            # "smi_name": RawArrayDataset(smi_dataset),
         # }
         return {
             "src_tokens": src_dataset,
             "src_coord": encoder_coord_dataset,
             "src_distance": encoder_distance_dataset,
             "src_edge_type": edge_type,
+            'src_adj_feat': encoder_adj_feat_dataset,
+            'src_edge_input': encoder_edge_input_dataset,
+            'src_spatial_pos': encoder_spatial_pos_dataset,
         }, {
             "tokens_target": tgt_dataset,
             "distance_target": distance_dataset,
@@ -273,8 +293,6 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     net_input, target = one_dataset(raw_dataset, seed, seed)
     dataset = {"net_input": net_input, "target": target}
     dataset = NestedDictionaryDataset(dataset)
-    # if split in ["train", "train.small"]:
-    #     dataset = EpochShuffleDataset(dataset, len(dataset), seed)
     return dataset
 
 
@@ -282,19 +300,19 @@ if __name__ == "__main__":
     dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     cfg = Cfg("run.yml")
-    cfg.dataset_args.seed = 1
-    if cfg.run_args.only_polar > 0:
-        cfg.dataset_args.remove_polar_hydrogen = True
-    elif cfg.run_args.only_polar < 0:
-        cfg.dataset_args.remove_polar_hydrogen = False
+    cfg.pretrain_args.seed = 1
+    if cfg.pretrain_args.only_polar > 0:
+        cfg.pretrain_args.remove_polar_hydrogen = True
+    elif cfg.pretrain_args.only_polar < 0:
+        cfg.pretrain_args.remove_polar_hydrogen = False
     else:
-        cfg.dataset_args.remove_hydrogen = True
-        cfg.dataset_args.remove_polar_hydrogen = True
+        cfg.pretrain_args.remove_hydrogen = True
+        cfg.pretrain_args.remove_polar_hydrogen = True
     
-    lmdb_data = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.dataset_args)
+    lmdb_data = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary))
+    dataloader = DataLoader(lmdb_data, batch_size=2048, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_with2d_fn(batch, dictionary, device))
     # dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0)
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
-        print(batch)
+        abc = 1

@@ -1,26 +1,27 @@
 import pytorch_lightning as pl
 from torch.optim import Adam
-import logging
-import os
-import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-import json
-import datetime
-import torch
-import random
-import numpy as np
-from tqdm import tqdm
-# from MyMol.mymol.run.utils import Cfg
-from torch.utils.tensorboard import SummaryWriter
 from torch.utils.data import DataLoader
-from mymol.models import UniMolModel
-import torch.optim as optim
-from mymol.run import load_dataset, collate_fn, Cfg
-from mymol.losses import UniMolLoss
+from mymol.run import collate_with2d_fn
 
 
 import torch.optim.lr_scheduler as lr_scheduler
+from torch.optim.lr_scheduler import _LRScheduler
+
+class PolynomialDecayLR(_LRScheduler):
+    def __init__(self, optimizer, max_iters, end_learning_rate=0.0, power=1.0, last_epoch=-1):
+        self.max_iters = max_iters
+        self.end_learning_rate = end_learning_rate
+        self.power = power
+        super(PolynomialDecayLR, self).__init__(optimizer, last_epoch)
+
+    def get_lr(self):
+        if self.last_epoch > self.max_iters:
+            return [self.end_learning_rate for _ in self.base_lrs]
+        
+        decay = (1 - self.last_epoch / self.max_iters) ** self.power
+        return [(base_lr - self.end_learning_rate) * decay + self.end_learning_rate for base_lr in self.base_lrs]
 
 class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
     def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
@@ -35,7 +36,7 @@ class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
 class MyLightningWOValidModule(pl.LightningModule):
-    def __init__(self, model, loss_fn, train_dataset, lr=1e-3, batch_size=32, dictionary=None, warm_up_steps=10000, cool_down_rate=1.4):
+    def __init__(self, model, loss_fn, train_dataset, lr=1e-3, batch_size=32, dictionary=None, warm_up_steps=10000, cool_down_rate=1.4, epoch=26):
         super(MyLightningWOValidModule, self).__init__()
         self.model = model
         self.loss_fn = loss_fn
@@ -45,6 +46,7 @@ class MyLightningWOValidModule(pl.LightningModule):
         self.dictionary = dictionary
         self.warm_up_steps = warm_up_steps
         self.cool_down_rate = cool_down_rate
+        self.epochs = epoch
 
     def forward(self, masked_tokens, **x):
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
@@ -60,16 +62,26 @@ class MyLightningWOValidModule(pl.LightningModule):
 
     def configure_optimizers(self):
         # return Adam(self.parameters(), lr=self.lr)
+        train_loader = self.train_dataloader()
+        num_batches = len(train_loader)
+        max_iters = num_batches * self.epochs
         optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
-        scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
-        return [optimizer], [scheduler]
+        # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
+        # return [optimizer], [scheduler]
+        scheduler = PolynomialDecayLR(
+            optimizer, 
+            max_iters=max_iters, 
+            end_learning_rate=0.0000001, 
+            power=2.0
+        )
+        return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_with2d_fn(batch, self.dictionary))
         return dataloader
 
     

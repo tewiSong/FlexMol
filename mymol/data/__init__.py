@@ -33,7 +33,7 @@ from .conformer_sample_dataset import (
     ConformerSampleConfGV2Dataset,
     ConformerSampleDockingPoseDataset,
 )
-from .mask_points_dataset import MaskPointsDataset, MaskPointsPocketDataset
+from .mask_points_dataset import MaskPointsDataset
 from .coord_pad_dataset import RightPadDatasetCoord, RightPadDatasetCross2D
 from .from_str_dataset import FromStrLabelDataset
 from .lmdb_dataset import LMDBDataset

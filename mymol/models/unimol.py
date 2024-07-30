@@ -133,6 +133,7 @@ class UniMolModel(BaseUnicoreModel):
         super().__init__()
         base_architecture(args)
         self.args = args
+        self.args.dropout = args.dropout
         self.padding_idx = dictionary.pad()
         self.embed_tokens = nn.Embedding(
             len(dictionary), args.encoder_embed_dim, self.padding_idx
@@ -144,7 +145,7 @@ class UniMolModel(BaseUnicoreModel):
             ffn_embed_dim=args.encoder_ffn_embed_dim,
             attention_heads=args.encoder_attention_heads,
             emb_dropout=args.emb_dropout,
-            dropout=args.dropout,
+            dropout=self.args.dropout,
             attention_dropout=args.attention_dropout,
             activation_dropout=args.activation_dropout,
             max_seq_len=args.max_seq_len,

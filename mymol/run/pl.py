@@ -21,6 +21,21 @@ from mymol.losses import UniMolLoss
 
 
 import torch.optim.lr_scheduler as lr_scheduler
+from torch.optim.lr_scheduler import _LRScheduler
+
+class PolynomialDecayLR(_LRScheduler):
+    def __init__(self, optimizer, max_iters, end_learning_rate=0.0, power=1.0, last_epoch=-1):
+        self.max_iters = max_iters
+        self.end_learning_rate = end_learning_rate
+        self.power = power
+        super(PolynomialDecayLR, self).__init__(optimizer, last_epoch)
+
+    def get_lr(self):
+        if self.last_epoch > self.max_iters:
+            return [self.end_learning_rate for _ in self.base_lrs]
+        
+        decay = (1 - self.last_epoch / self.max_iters) ** self.power
+        return [(base_lr - self.end_learning_rate) * decay + self.end_learning_rate for base_lr in self.base_lrs]
 
 class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
     def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
@@ -47,6 +62,7 @@ class MyLightningModule(pl.LightningModule):
         self.warm_up_steps = warm_up_steps
         self.cool_down_rate = cool_down_rate
 
+
     def forward(self, masked_tokens, **x):
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
 
@@ -71,8 +87,16 @@ class MyLightningModule(pl.LightningModule):
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
-        scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
-        return [optimizer], [scheduler]
+        # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
+        # return [optimizer], [scheduler]
+        scheduler = PolynomialDecayLR(
+            optimizer, 
+            max_iters=self.max_iters, 
+            end_learning_rate=self.end_learning_rate, 
+            power=self.power
+        )
+        return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
+
         
     def train_dataloader(self):
         dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
