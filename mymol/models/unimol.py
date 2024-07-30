@@ -139,6 +139,7 @@ class UniMolModel(BaseUnicoreModel):
             len(dictionary), args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
+        self.shared_self_attn = nn.MultiheadAttention(embed_dim=512, num_heads=8)
         self.encoder_2d = TransformerEncoderWithPair(
             encoder_layers=args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
@@ -151,6 +152,7 @@ class UniMolModel(BaseUnicoreModel):
             max_seq_len=args.max_seq_len,
             activation_fn=args.activation_fn,
             no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+            shared_attention_layer = self.shared_self_attn
         )
 
         self.encoder_3d = TransformerEncoderWithPair(
@@ -165,6 +167,7 @@ class UniMolModel(BaseUnicoreModel):
             max_seq_len=args.max_seq_len,
             activation_fn=args.activation_fn,
             no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+            shared_attention_layer = self.shared_self_attn
         )
 
         self.encoder_mm = TransformerEncoderWithPair(
@@ -179,6 +182,7 @@ class UniMolModel(BaseUnicoreModel):
             max_seq_len=args.max_seq_len,
             activation_fn=args.activation_fn,
             no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+            shared_attention_layer = self.shared_self_attn
         )
         
         if args.masked_token_loss > 0:
