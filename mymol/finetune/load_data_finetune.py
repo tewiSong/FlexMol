@@ -45,7 +45,27 @@ from tqdm import tqdm
 # from torch.utils.data.dataloader import default_collate
 import torch
 from typing import List, NamedTuple
-from utils import Cfg
+import yaml
+import os.path as osp
+
+class DictToObject(object):
+    def __init__(self, d):
+        self.__dict__.update(d)
+
+    def __repr__(self):
+        return str(self.__dict__)
+
+
+class Cfg:
+    def __init__(self, file_name):
+        file_path = osp.join('conf', file_name)
+        with open(file_path, "r") as f:
+            conf = yaml.safe_load(f)
+            # self.model_args = DictToObject(conf.get('model_args', {}))
+            # self.run_args = DictToObject(conf.get('run_args', {}))
+            # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
+            self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
+            self.finetune_args = DictToObject(conf.get('finetune_args', {}))
 
 
     
@@ -71,7 +91,7 @@ def collate_tokens_2d(
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
     return res
     
-def collate_fn(batch, dict, device):
+def collate_fn(batch, dict, device='cuda'):
     # if split =='train':
     #     atoms = [d['atoms'] for d in batch]
     #     coordinates = [d['coordinates'] for d in batch]

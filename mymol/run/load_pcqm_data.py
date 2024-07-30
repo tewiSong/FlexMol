@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/MyMol')
+sys.path.append('/home/stw/plMyMol')
 # os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 
 import numpy as np
@@ -26,13 +26,36 @@ from mymol.data import *
 import lmdb
 import pickle
 
+
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from tqdm import tqdm
 # from torch.utils.data.dataloader import default_collate
 import torch
 from typing import List, NamedTuple
-from utils import Cfg
+# from mymol.run import Cfg
+import yaml
+import os.path as osp
+
+class DictToObject(object):
+    def __init__(self, d):
+        self.__dict__.update(d)
+
+    def __repr__(self):
+        return str(self.__dict__)
+
+
+class Cfg:
+    def __init__(self, file_name):
+        file_path = osp.join('conf', file_name)
+        with open(file_path, "r") as f:
+            conf = yaml.safe_load(f)
+            # self.model_args = DictToObject(conf.get('model_args', {}))
+            # self.run_args = DictToObject(conf.get('run_args', {}))
+            # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
+            self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
+            self.finetune_args = DictToObject(conf.get('finetune_args', {}))
+            
 
 # from unicore.data import Dictionary
 # from functools import lru_cache

@@ -5,13 +5,15 @@ import logging
 import os
 import os.path as osp
 import sys
+import random
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
 from mymol.models import UniMolModel
 import torch.optim as optim
-from mymol.run import  Cfg
+
 from mymol.finetune import load_data_finetune
-from  import 
+# from mymol.finetune import MyLightningModule
+from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
 
 from pytorch_lightning.callbacks import ModelCheckpoint
@@ -22,6 +24,28 @@ from mymol.losses import FinetuneSmoothMAELoss, FinetuneMSELoss, FinetuneCrossEn
 
 import multiprocessing as mp
 mp.set_start_method("fork")
+
+import yaml
+import os.path as osp
+
+class DictToObject(object):
+    def __init__(self, d):
+        self.__dict__.update(d)
+
+    def __repr__(self):
+        return str(self.__dict__)
+
+
+class Cfg:
+    def __init__(self, file_name):
+        file_path = osp.join('conf', file_name)
+        with open(file_path, "r") as f:
+            conf = yaml.safe_load(f)
+            # self.model_args = DictToObject(conf.get('model_args', {}))
+            # self.run_args = DictToObject(conf.get('run_args', {}))
+            # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
+            self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
+            self.finetune_args = DictToObject(conf.get('finetune_args', {}))
 
 task_metainfo = {
     "esol": {
@@ -161,12 +185,13 @@ def main():
             metric = 'valid_agg_rmse'
             finetune_loss = FinetuneMSELoss(mean=mean_task, std=std_task, args=cfg.finetune_args)
 
-    if cfg.finetune_args.do_train:
-        # Set training configuration
-        lmdb_data_train = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
-        lmdb_data_valid = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+    # Set training configuration
+    lmdb_data_train = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+    lmdb_data_valid = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+    lmdb_data_test = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
 
-        lightning_module = MyLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lr=cfg.finetune_args.learning_rate, batch_size=cfg.finetune_args.batch_size, dictionary=dictionary, warm_up_steps=cfg.finetune_args.warm_up_steps, cool_down_rate=cfg.finetune_args.cooldown_rate)
+
+    lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
 
      
 
@@ -176,8 +201,8 @@ def main():
     lr_monitor = LearningRateMonitor(logging_interval='step')
     if cfg.finetune_args.dataset_name in classification_task:
         checkpoint_callback = ModelCheckpoint(
-            monitor='val_loss',
-            mode='min',
+            monitor='val_res',
+            mode='max',
             save_top_k=1,
             verbose=True,
             filename='best-checkpoint'
@@ -190,9 +215,9 @@ def main():
             logger=logger,
             strategy="ddp"
         )
-    elif cfg.finetune_args.dataset_name == 'pcqm':
+    else:
         checkpoint_callback = ModelCheckpoint(
-            monitor='train_loss',
+            monitor='val_res',
             mode='min',
             save_top_k=1,
             verbose=True,
@@ -205,13 +230,10 @@ def main():
             logger=logger,
             strategy="ddp"
         )
-
-
     
-
-
     
     trainer.fit(lightning_module)
+    trainer.test()
 
 if __name__ == '__main__':
     main()
