@@ -12,6 +12,7 @@ from unicore.modules import LayerNorm, init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
 from typing import Dict, Any, List
 from torch import nn
+from unicore.modules import TransformerEncoderLayer
 
 
 logger = logging.getLogger(__name__)
@@ -139,7 +140,17 @@ class UniMolModel(BaseUnicoreModel):
             len(dictionary), args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
-        self.shared_self_attn = nn.MultiheadAttention(embed_dim=512, num_heads=8)
+        
+        # self.shared_self_attn = TransformerEncoderLayer(embed_dim=args.encoder_embed_dim, attention_heads=args.encoder_attention_heads, ffn_embed_dim=args.encoder_ffn_embed_dim, dropout=args.emb_dropout)
+        self.shared_self_attn = TransformerEncoderLayer(
+                    embed_dim=args.encoder_embed_dim,
+                    ffn_embed_dim=args.encoder_ffn_embed_dim,
+                    attention_heads=args.encoder_attention_heads,
+                    dropout=self.args.dropout,
+                    attention_dropout=args.attention_dropout,
+                    activation_dropout=args.activation_dropout,
+                    activation_fn=args.activation_fn
+                )
         self.encoder_2d = TransformerEncoderWithPair(
             encoder_layers=args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
@@ -322,17 +333,40 @@ class UniMolModel(BaseUnicoreModel):
 
         # transformer_with_pair_repr
         (
-            encoder_rep,  # torch.Size([4, 19, 512])
-            encoder_pair_rep,  # torch.Size([4, 19, 19, 64])
-            delta_encoder_pair_rep,  #  # torch.Size([4, 19, 19, 64])
-            x_norm,
-            delta_encoder_pair_rep_norm,
-        ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias)
+            encoder_rep_2d,  # torch.Size([4, 19, 512])
+            encoder_pair_rep_2d,  # torch.Size([4, 19, 19, 64])
+            delta_encoder_pair_rep_2d,  #  # torch.Size([4, 19, 19, 64])
+            x_norm_2d,
+            delta_encoder_pair_rep_norm_2d,
+        ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
 
-        encoder_pair_rep[encoder_pair_rep == float("-inf")] = 0
+        (
+            encoder_rep_3d,  # torch.Size([4, 19, 512])
+            encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
+            delta_encoder_pair_rep_3d,  #  # torch.Size([4, 19, 19, 64])
+            x_norm_3d,
+            delta_encoder_pair_rep_norm_3d,
+        ) = self.encoder_3d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d)
+
+        encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
+        encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
 
         encoder_distance = None
         encoder_coord = None
+
+        encoder_rep = encoder_rep_3d + encoder_rep_2d
+        x_norm = x_norm_2d + x_norm_3d
+        encoder_pair_rep = encoder_pair_rep_2d +encoder_pair_rep_3d
+        delta_encoder_pair_rep = delta_encoder_pair_rep_2d + delta_encoder_pair_rep_3d
+        delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
+
+        # (
+        #     encoder_rep_mm,  # torch.Size([4, 19, 512])
+        #     encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
+        #     delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
+        #     x_norm_mm,
+        #     delta_encoder_pair_rep_norm_mm,
+        # ) = self.encoder_mm(encoder_rep, padding_mask=padding_mask, attn_mask=encoder_pair_rep)
 
         if not features_only:
             if self.args.masked_token_loss > 0:

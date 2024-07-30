@@ -73,13 +73,8 @@ class TransformerEncoderWithPair(nn.Module):
     # stw
     def _share_attention_parameters(self):
         for i, layer in enumerate(self.layers):
-            self.register_parameter(f'layer_{i}_in_proj_weight', self.shared_attention_layer.self_attn.in_proj_weight)
-            self.register_parameter(f'layer_{i}_in_proj_bias', self.shared_attention_layer.self_attn.in_proj_bias)
-            self.register_parameter(f'layer_{i}_out_proj_weight', self.shared_attention_layer.self_attn.out_proj.weight)
-            self.register_parameter(f'layer_{i}_out_proj_bias', self.shared_attention_layer.self_attn.out_proj.bias)
-
-            layer.self_attn.in_proj_weight = self.shared_attention_layer.self_attn.in_proj_weight
-            layer.self_attn.in_proj_bias = self.shared_attention_layer.self_attn.in_proj_bias
+            layer.self_attn.in_proj.weight = self.shared_attention_layer.self_attn.in_proj.weight
+            layer.self_attn.in_proj.bias = self.shared_attention_layer.self_attn.in_proj.bias
             layer.self_attn.out_proj.weight = self.shared_attention_layer.self_attn.out_proj.weight
             layer.self_attn.out_proj.bias = self.shared_attention_layer.self_attn.out_proj.bias
     # stw
