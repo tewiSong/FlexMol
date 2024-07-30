@@ -139,7 +139,35 @@ class UniMolModel(BaseUnicoreModel):
             len(dictionary), args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
-        self.encoder = TransformerEncoderWithPair(
+        self.encoder_2d = TransformerEncoderWithPair(
+            encoder_layers=args.encoder_layers,
+            embed_dim=args.encoder_embed_dim,
+            ffn_embed_dim=args.encoder_ffn_embed_dim,
+            attention_heads=args.encoder_attention_heads,
+            emb_dropout=args.emb_dropout,
+            dropout=self.args.dropout,
+            attention_dropout=args.attention_dropout,
+            activation_dropout=args.activation_dropout,
+            max_seq_len=args.max_seq_len,
+            activation_fn=args.activation_fn,
+            no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+        )
+
+        self.encoder_3d = TransformerEncoderWithPair(
+            encoder_layers=args.encoder_layers,
+            embed_dim=args.encoder_embed_dim,
+            ffn_embed_dim=args.encoder_ffn_embed_dim,
+            attention_heads=args.encoder_attention_heads,
+            emb_dropout=args.emb_dropout,
+            dropout=self.args.dropout,
+            attention_dropout=args.attention_dropout,
+            activation_dropout=args.activation_dropout,
+            max_seq_len=args.max_seq_len,
+            activation_fn=args.activation_fn,
+            no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+        )
+
+        self.encoder_mm = TransformerEncoderWithPair(
             encoder_layers=args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
             ffn_embed_dim=args.encoder_ffn_embed_dim,
@@ -295,7 +323,7 @@ class UniMolModel(BaseUnicoreModel):
             delta_encoder_pair_rep,  #  # torch.Size([4, 19, 19, 64])
             x_norm,
             delta_encoder_pair_rep_norm,
-        ) = self.encoder(x, padding_mask=padding_mask, attn_mask=graph_attn_bias)
+        ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias)
 
         encoder_pair_rep[encoder_pair_rep == float("-inf")] = 0
 
