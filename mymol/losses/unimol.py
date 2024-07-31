@@ -37,6 +37,7 @@ class UniMolLoss(nn.Module):
             encoder_coord,
             x_norm,
             delta_encoder_pair_rep_norm,
+            loss_cs,
         ) = loss_input
         target = sample[target_key]["tokens_target"]
         if masked_tokens is not None:
@@ -85,6 +86,10 @@ class UniMolLoss(nn.Module):
         if self.args.x_norm_loss > 0 and x_norm is not None:
             loss = loss + self.args.x_norm_loss * x_norm
             logging_output["x_norm_loss"] = x_norm.data
+
+        if self.args.cs_loss > 0 and loss_cs is not None:
+            loss = loss + self.args.cs_loss * loss_cs
+            logging_output["cs_loss"] = loss_cs.data
 
         if (
             self.args.delta_pair_repr_norm_loss > 0
@@ -189,48 +194,3 @@ class UniMolLoss(nn.Module):
         return masked_dist_loss
 
 
-@register_loss("unimol_infer")
-class UniMolInferLoss(UnicoreLoss):
-    def __init__(self, task):
-        super().__init__(task)
-        self.padding_idx = task.dictionary.pad()
-        self.bos_idx = task.dictionary.bos()
-        self.eos_idx = task.dictionary.eos()
-
-    def forward(self, model, sample, reduce=True):
-        """Compute the loss for the given sample.
-
-        Returns a tuple with three elements:
-        1) the loss
-        2) the sample size, which is used as the denominator for the gradient
-        3) logging outputs to display while training
-        """
-        input_key = "net_input"
-        target_key = "target"
-        src_tokens = sample[input_key]["src_tokens"]
-        token_mask = (src_tokens.ne(self.padding_idx) & src_tokens.ne(self.bos_idx) & src_tokens.ne(self.eos_idx))
-        (
-            encoder_rep,
-            encoder_pair_rep,
-        ) = model(**sample[input_key], features_only=True)
-        sample_size = sample[input_key]["src_tokens"].size(0)
-        encoder_rep_list = []
-        encoder_pair_rep_list = []
-        if 'pdb_id' in sample[target_key].keys():
-            name_key = 'pdb_id'
-        elif 'smi_name' in sample[target_key].keys():
-            name_key = 'smi_name'
-        else:
-            raise NotImplementedError("No name key in the original data")
-
-        for i in range(sample_size):  # rm padding bos eos token
-            encoder_rep_list.append(encoder_rep[i][token_mask[i]].data.cpu().numpy())
-            encoder_pair_rep_list.append(encoder_pair_rep[i][token_mask[i], :][:, token_mask[i]].data.cpu().numpy())
-        logging_output = {
-                "mol_repr_cls": encoder_rep[:, 0, :].data.cpu().numpy(),  # get cls token
-                "atom_repr": encoder_rep_list,
-                "pair_repr": encoder_pair_rep_list,
-                "data_name": sample[target_key][name_key],
-                "bsz": sample[input_key]["src_tokens"].size(0),
-            }
-        return 0, sample_size, logging_output

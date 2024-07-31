@@ -26,6 +26,8 @@ pretrain_args:
   save_steps: 10000
   warm_up_steps: 20000
   cooldown_rate: 1.4
+  temperature: 0.4
+  cs_loss: 0.01
   max_steps: 100000000
   epoch: 26
   dropout: 0.1

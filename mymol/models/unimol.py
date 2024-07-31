@@ -250,9 +250,9 @@ class UniMolModel(BaseUnicoreModel):
         src_coord,
         src_edge_type,
         # stw: add 2d
-        src_adj_feat,
-        src_edge_input,
-        src_spatial_pos,
+        src_adj_feat=None,
+        src_edge_input=None,
+        src_spatial_pos=None,
         #
         encoder_masked_tokens=None,
         features_only=False,
@@ -360,17 +360,17 @@ class UniMolModel(BaseUnicoreModel):
         delta_encoder_pair_rep = delta_encoder_pair_rep_2d + delta_encoder_pair_rep_3d
         delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
 
-        # (
-        #     encoder_rep_mm,  # torch.Size([4, 19, 512])
-        #     encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
-        #     delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
-        #     x_norm_mm,
-        #     delta_encoder_pair_rep_norm_mm,
-        # ) = self.encoder_mm(encoder_rep, padding_mask=padding_mask, attn_mask=encoder_pair_rep)
+        (
+            encoder_rep_mm,  # torch.Size([4, 19, 512])
+            encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
+            delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
+            x_norm_mm,
+            delta_encoder_pair_rep_norm_mm,
+        ) = self.encoder_mm(encoder_rep, padding_mask=padding_mask, attn_mask=encoder_pair_rep)
 
         if not features_only:
             if self.args.masked_token_loss > 0:
-                logits = self.lm_head(encoder_rep, encoder_masked_tokens)
+                logits = self.lm_head(encoder_rep_mm, encoder_masked_tokens)
             if self.args.masked_coord_loss > 0:
                 coords_emb = src_coord
                 if padding_mask is not None:
@@ -380,7 +380,7 @@ class UniMolModel(BaseUnicoreModel):
                 else:
                     atom_num = src_coord.shape[1]
                 delta_pos = coords_emb.unsqueeze(1) - coords_emb.unsqueeze(2)
-                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep)
+                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep_mm)
                 coord_update = delta_pos / atom_num * attn_probs
                 # Mask padding
                 pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
@@ -389,19 +389,32 @@ class UniMolModel(BaseUnicoreModel):
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
             if self.args.masked_dist_loss > 0:
-                encoder_distance = self.dist_head(encoder_pair_rep)
+                encoder_distance = self.dist_head(encoder_pair_rep_mm)
+
+            # infoNCE:
+            batch_size, _, dim = encoder_rep_2d.shape
+            sim_matrix = torch.matmul(encoder_rep_2d,encoder_rep_3d.transpose(1, 2)) / self.args.temperature
+            # positive_sim = torch.diagonal(sim_matrix, dim1=-2, dim2=-1).unsqueeze(1)
+            negative_sim = sim_matrix.flatten(0, 1)
+            labels = torch.zeros(batch_size, dtype=torch.long).to(encoder_rep_2d.device)
+            loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
+
+
 
         if classification_head_name is not None:
-            logits = self.classification_heads[classification_head_name](encoder_rep)
+            logits = self.classification_heads[classification_head_name](encoder_rep_mm)
         if self.args.mode == 'infer':
-            return encoder_rep, encoder_pair_rep
+            return encoder_rep_mm, encoder_pair_rep
         else:
             return (
                 logits,
                 encoder_distance,
                 encoder_coord,
-                x_norm,
-                delta_encoder_pair_rep_norm,
+                x_norm_mm,
+                delta_encoder_pair_rep_norm_mm,
+                # stw:
+                loss_cs,
+                # stw
             )
 
     def register_classification_head(
