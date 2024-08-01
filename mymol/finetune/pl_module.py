@@ -8,6 +8,44 @@ from mymol.finetune import collate_fn
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
 
+import torch
+
+def merge_lists_by_key(log_list):
+    # 初始化一个空的合并后的列表
+    merged_list = []
+
+    # 使用 zip 并行迭代 log_list 中的所有列表
+    for items in zip(*log_list):
+        # 创建一个新的字典来存储合并后的结果
+        merged_dict = {}
+        for d in items:
+            for key, value in d.items():
+                if key not in merged_dict:
+                    if isinstance(value, torch.Tensor):
+                        merged_dict[key] = value
+                    elif isinstance(value, list):
+                        merged_dict[key] = value[:]
+                    elif isinstance(value, int):
+                        merged_dict[key] = value
+                    else:
+                        merged_dict[key] = [value]
+                else:
+                    if isinstance(value, torch.Tensor):
+                        merged_dict[key] = torch.cat((merged_dict[key], value), dim=0)
+                    elif isinstance(value, list):
+                        merged_dict[key].extend(value)
+                    elif isinstance(value, int):
+                        # 对于整数类型，假设我们希望累加它们
+                        merged_dict[key] += value
+                    else:
+                        merged_dict[key].append(value)
+        # 将合并后的字典添加到最终的列表中
+        merged_list.append(merged_dict)
+
+    return merged_list
+
+
+
 class PolynomialDecayLR(_LRScheduler):
     def __init__(self, optimizer, max_iters, end_learning_rate=0.0, power=1.0, last_epoch=-1):
         self.max_iters = max_iters
@@ -46,13 +84,28 @@ class FinetuneLightningModule(pl.LightningModule):
         self.test_dataset = test_dataset
         self.dictionary = dictionary
         self.task_name = task_name
+        self.epochs = args.epoch
 
+        self.loss_list_valid = []
+        self.loss_list_test = []
 
-    def forward(self, masked_tokens, **x):
-        return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
+    def train_dataloader(self):
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        return dataloader
+
+    def val_dataloader(self):
+        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        return dataloader
+    
+    def test_dataloader(self):
+        dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        return dataloader
+
+    def forward(self, classification_head_name, **x):
+        return self.model(**x['net_input'], classification_head_name=classification_head_name)
 
     def training_step(self, batch, batch_idx):
-        outputs = self(**batch['net_input'], classification_head_name=self.task_name)
+        outputs = self(**batch, classification_head_name=self.task_name)
         # loss, sample_size, logging_output = self.loss_fn(output=outputs[0], sample=batch, is_training=True)
 
         loss = self.loss_fn.compute_loss(net_output=outputs[0], sample=batch, reduce=True)
@@ -60,53 +113,63 @@ class FinetuneLightningModule(pl.LightningModule):
         return loss
 
     def validation_step(self, batch, batch_idx):
-        outputs_valid = self(classification_head_name=self.task_name, **batch['net_input'] )
+        if not self.trainer.is_global_zero:
+            return
+        num_val_steps = self.trainer.num_val_batches[0]
+        outputs_valid = self.model(**batch['net_input'], classification_head_name=self.task_name)
         loss, sample_size, logging_output = self.loss_fn(output=outputs_valid[0], sample=batch, is_training=False)
-
+        eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_valid[0])
+        self.log('val_loss', eval_loss)
         return logging_output
 
     def test_step(self, batch, batch_idx):
-        outputs_test = self(classification_head_name=self.task_name, **batch['net_input'] )
+        if not self.trainer.is_global_zero:
+            return
+        num_val_steps = self.trainer.num_val_batches[0]
+        outputs_test = self.model(**batch['net_input'], classification_head_name=self.task_name)
         loss, sample_size, logging_output = self.loss_fn(output=outputs_test[0], sample=batch, is_training=False)
-
+        eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_test[0])
+        self.log('test_loss', eval_loss)
         return logging_output
 
     def configure_optimizers(self):
-        # return Adam(self.parameters(), lr=self.lr)
+        train_loader = self.train_dataloader()
+        num_batches = len(train_loader)
+        max_iters = num_batches * self.epochs
         optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
-        # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
-        # return [optimizer], [scheduler]
         scheduler = PolynomialDecayLR(
             optimizer, 
-            max_iters=self.max_iters, 
-            end_learning_rate=self.end_learning_rate, 
-            power=self.power
+            max_iters=max_iters, 
+            end_learning_rate=0.000001, 
+            power=2.0
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
 
         
-    def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        return dataloader
-
-    def val_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        return dataloader
     
-    def test_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        return dataloader
     
     def validation_epoch_end(self, outputs):
-        result = self.loss_fn.reduce_metrics(outputs, 'valid', 11)
+        if not self.trainer.is_global_zero:
+            return
+        if self.trainer.sanity_checking:
+            return
+        # all_outputs = self.all_gather(outputs)
+        loss_list_valid = outputs
+        result = self.loss_fn.reduce_metrics(loss_list_valid, 'valid', 11)
         self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        return result
 
     def test_epoch_end(self, outputs):
-        result = self.loss_fn.reduce_metrics(outputs, 'test', 11)
+        if not self.trainer.is_global_zero:
+            return
+        if self.trainer.sanity_checking:
+            return
+        # all_outputs = self.all_gather(outputs)
+        loss_list = outputs
+        result = self.loss_fn.reduce_metrics(loss_list, 'test', 11)
         self.log('test_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
-    
-
+        return result

@@ -135,6 +135,7 @@ class UniMolModel(BaseUnicoreModel):
         base_architecture(args)
         self.args = args
         self.args.dropout = args.dropout
+        self.args.encoder_layers = args.encoder_layers
         self.padding_idx = dictionary.pad()
         self.embed_tokens = nn.Embedding(
             len(dictionary), args.encoder_embed_dim, self.padding_idx
@@ -152,7 +153,7 @@ class UniMolModel(BaseUnicoreModel):
                     activation_fn=args.activation_fn
                 )
         self.encoder_2d = TransformerEncoderWithPair(
-            encoder_layers=args.encoder_layers,
+            encoder_layers=self.args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
             ffn_embed_dim=args.encoder_ffn_embed_dim,
             attention_heads=args.encoder_attention_heads,
@@ -167,7 +168,7 @@ class UniMolModel(BaseUnicoreModel):
         )
 
         self.encoder_3d = TransformerEncoderWithPair(
-            encoder_layers=args.encoder_layers,
+            encoder_layers=self.args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
             ffn_embed_dim=args.encoder_ffn_embed_dim,
             attention_heads=args.encoder_attention_heads,
@@ -182,7 +183,7 @@ class UniMolModel(BaseUnicoreModel):
         )
 
         self.encoder_mm = TransformerEncoderWithPair(
-            encoder_layers=args.encoder_layers,
+            encoder_layers=self.args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
             ffn_embed_dim=args.encoder_ffn_embed_dim,
             attention_heads=args.encoder_attention_heads,
@@ -280,6 +281,18 @@ class UniMolModel(BaseUnicoreModel):
                 graph_attn_bias = graph_attn_bias.view(-1, n_node, n_node)  # torch.Size([256, 19, 19])
                 return graph_attn_bias
             graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
+
+            # 3d expert forward
+            (
+                encoder_rep_3d,  # torch.Size([4, 19, 512])
+                encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
+                delta_encoder_pair_rep_3d,  #  # torch.Size([4, 19, 19, 64])
+                x_norm_3d,
+                delta_encoder_pair_rep_norm_3d,
+            ) = self.encoder_3d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+
+            encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
+
         
         if self.args.train_with_2d:
             def get_2d_features(edge_input):
@@ -321,56 +334,73 @@ class UniMolModel(BaseUnicoreModel):
 
             graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
 
+             # transformer_with_pair_repr
+
+            # 2d expert forward
+            (
+                encoder_rep_2d,  # torch.Size([4, 19, 512])
+                encoder_pair_rep_2d,  # torch.Size([4, 19, 19, 64])
+                delta_encoder_pair_rep_2d,  #  # torch.Size([4, 19, 19, 64])
+                x_norm_2d,
+                delta_encoder_pair_rep_norm_2d,
+            ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
+
+            encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
+
+
         
         if self.args.train_with_2d and self.args.train_with_3d:
             graph_attn_bias = graph_attn_bias_2d + graph_attn_bias_3d
+            encoder_rep = encoder_rep_3d + encoder_rep_2d
+            x_norm = x_norm_2d + x_norm_3d
+            encoder_pair_rep = encoder_pair_rep_2d +encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
+            delta_encoder_pair_rep = delta_encoder_pair_rep_2d + delta_encoder_pair_rep_3d
+            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
+
         elif self.args.train_with_2d:
             graph_attn_bias = graph_attn_bias_2d 
+            encoder_rep = encoder_rep_2d
+            x_norm = x_norm_2d
+            encoder_pair_rep = encoder_pair_rep_2d  # torch.Size([64, 22, 22, 64])
+            delta_encoder_pair_rep = delta_encoder_pair_rep_2d 
+            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d
         else:
             graph_attn_bias = graph_attn_bias_3d
+            encoder_rep = encoder_rep_3d
+            x_norm = x_norm_3d
+            encoder_pair_rep = encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
+            delta_encoder_pair_rep = delta_encoder_pair_rep_3d
+            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_3d
 
         # stw end
 
-        # transformer_with_pair_repr
-        (
-            encoder_rep_2d,  # torch.Size([4, 19, 512])
-            encoder_pair_rep_2d,  # torch.Size([4, 19, 19, 64])
-            delta_encoder_pair_rep_2d,  #  # torch.Size([4, 19, 19, 64])
-            x_norm_2d,
-            delta_encoder_pair_rep_norm_2d,
-        ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
-
-        (
-            encoder_rep_3d,  # torch.Size([4, 19, 512])
-            encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
-            delta_encoder_pair_rep_3d,  #  # torch.Size([4, 19, 19, 64])
-            x_norm_3d,
-            delta_encoder_pair_rep_norm_3d,
-        ) = self.encoder_3d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d)
-
-        encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
-        encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
+       
+       
+        
+        
 
         encoder_distance = None
         encoder_coord = None
 
-        encoder_rep = encoder_rep_3d + encoder_rep_2d
-        x_norm = x_norm_2d + x_norm_3d
-        encoder_pair_rep = encoder_pair_rep_2d +encoder_pair_rep_3d
-        delta_encoder_pair_rep = delta_encoder_pair_rep_2d + delta_encoder_pair_rep_3d
-        delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
+        
+        
+        
+        # num_atoms=encoder_pair_rep.size(1)
+        # encoder_pair_rep = torch.reshape(encoder_pair_rep,(-1,num_atoms,num_atoms))
+        
+       
 
-        (
-            encoder_rep_mm,  # torch.Size([4, 19, 512])
-            encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
-            delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
-            x_norm_mm,
-            delta_encoder_pair_rep_norm_mm,
-        ) = self.encoder_mm(encoder_rep, padding_mask=padding_mask, attn_mask=encoder_pair_rep)
+        # (
+        #     encoder_rep_mm,  # torch.Size([4, 19, 512])
+        #     encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
+        #     delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
+        #     x_norm_mm,
+        #     delta_encoder_pair_rep_norm_mm,
+        # ) = self.encoder_mm(encoder_rep, padding_mask=padding_mask, attn_mask=encoder_pair_rep)
 
         if not features_only:
             if self.args.masked_token_loss > 0:
-                logits = self.lm_head(encoder_rep_mm, encoder_masked_tokens)
+                logits = self.lm_head(encoder_rep, encoder_masked_tokens)
             if self.args.masked_coord_loss > 0:
                 coords_emb = src_coord
                 if padding_mask is not None:
@@ -380,7 +410,7 @@ class UniMolModel(BaseUnicoreModel):
                 else:
                     atom_num = src_coord.shape[1]
                 delta_pos = coords_emb.unsqueeze(1) - coords_emb.unsqueeze(2)
-                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep_mm)
+                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep)
                 coord_update = delta_pos / atom_num * attn_probs
                 # Mask padding
                 pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
@@ -389,33 +419,42 @@ class UniMolModel(BaseUnicoreModel):
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
             if self.args.masked_dist_loss > 0:
-                encoder_distance = self.dist_head(encoder_pair_rep_mm)
+                encoder_distance = self.dist_head(encoder_pair_rep)
 
-            # infoNCE:
-            batch_size, _, dim = encoder_rep_2d.shape
-            sim_matrix = torch.matmul(encoder_rep_2d,encoder_rep_3d.transpose(1, 2)) / self.args.temperature
-            # positive_sim = torch.diagonal(sim_matrix, dim1=-2, dim2=-1).unsqueeze(1)
-            negative_sim = sim_matrix.flatten(0, 1)
-            labels = torch.zeros(batch_size, dtype=torch.long).to(encoder_rep_2d.device)
-            loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
+           
 
 
 
         if classification_head_name is not None:
-            logits = self.classification_heads[classification_head_name](encoder_rep_mm)
+            logits = self.classification_heads[classification_head_name](encoder_rep)
         if self.args.mode == 'infer':
-            return encoder_rep_mm, encoder_pair_rep
+            return encoder_rep, encoder_pair_rep
         else:
-            return (
-                logits,
-                encoder_distance,
-                encoder_coord,
-                x_norm_mm,
-                delta_encoder_pair_rep_norm_mm,
-                # stw:
-                loss_cs,
-                # stw
-            )
+            if self.args.train_with_2d and self.args.train_with_3d:
+                return (
+                    logits,
+                    encoder_distance,
+                    encoder_coord,
+                    x_norm,
+                    delta_encoder_pair_rep_norm,
+                    # stw:
+                    encoder_rep_2d,
+                    encoder_rep_3d,
+                    # stw
+                )
+            else:
+                return (
+                    logits,
+                    encoder_distance,
+                    encoder_coord,
+                    x_norm,
+                    delta_encoder_pair_rep_norm,
+                    # stw:
+                    encoder_rep,
+                    encoder_rep,
+                    # stw
+                )
+
 
     def register_classification_head(
         self, name, num_classes=None, inner_dim=None, **kwargs

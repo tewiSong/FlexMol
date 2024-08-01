@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
 import json
 import datetime
 import random
@@ -158,6 +158,8 @@ def main():
             )
             trainer = pl.Trainer(
                 max_epochs=20,
+                gradient_clip_val=1.0,
+                gradient_clip_algorithm='norm',
                 accelerator='gpu',
                 val_check_interval=cfg.pretrain_args.val_check_interval,
                 callbacks=[checkpoint_callback, lr_monitor],
@@ -174,6 +176,8 @@ def main():
             )
             trainer = pl.Trainer(
                 max_epochs=cfg.pretrain_args.epoch,
+                gradient_clip_val=1.0,
+                gradient_clip_algorithm='value',
                 accelerator='gpu',
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,

@@ -20,14 +20,15 @@ pretrain_args:
   noise: 1.0
   batch_size: 64
   eval_batch_size: 64
-  learning_rate: 0.0001
+  learning_rate: 0.000001
   do_train: True
   do_valid: False
   save_steps: 10000
   warm_up_steps: 20000
   cooldown_rate: 1.4
   temperature: 0.4
-  cs_loss: 0.01
+  cs_loss: 0.004
+  encoder_layers: 15
   max_steps: 100000000
   epoch: 26
   dropout: 0.1
@@ -43,12 +44,14 @@ finetune_args:
   do_train: True
   do_validate: True
   do_test: True
+  train_with_2d: False
+  train_with_3d: True
   init_checkpoint:
   task_name: bbbp
   num_classes: 2
   conf_size: 11
-  batch_size: 32
-  eval_batch_size: 32
+  batch_size: 64
+  eval_batch_size: 64
   learning_rate: 0.0001
   save_steps: 10000
   warm_up_steps: 30000
@@ -56,11 +59,12 @@ finetune_args:
   max_steps: 1000000
   epoch: 40
   dropout: 0.1
-  valid_steps: 200
+  val_check_interval: 20
   num_workers: 0
   init_checkpoint:
   wd: 0.0001
   only_polar: 0
   mode: train
   device: cuda
+  max_atoms: 256
   

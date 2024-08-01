@@ -7,11 +7,13 @@ import os.path as osp
 import sys
 import random
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 from mymol.models import UniMolModel
 import torch.optim as optim
+from torch.utils.data import DataLoader
+from mymol.finetune import collate_fn
 
-from mymol.finetune import load_data_finetune
+from mymol.finetune import load_dataset
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
@@ -22,8 +24,8 @@ from pytorch_lightning.callbacks import LearningRateMonitor
 from mymol.losses import FinetuneSmoothMAELoss, FinetuneMSELoss, FinetuneCrossEntropyLoss, MultiTaskBCELoss
 
 
-import multiprocessing as mp
-mp.set_start_method("fork")
+# import multiprocessing as mp
+# mp.set_start_method("fork")
 
 import yaml
 import os.path as osp
@@ -127,8 +129,8 @@ def main():
     cfg.finetune_args.seed = seed
 
     # current_time = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    # cfg.finetune_args.save_path = f'tensorboard/{current_time}/{cfg.finetune_args.dataset_name}'
-    # cfg.finetune_args.log_path = f'log/{current_time}/{cfg.finetune_args.dataset_name}'
+    # cfg.finetune_args.save_path = f'tensorboard/{current_time}/{cfg.finetune_args.task_name}'
+    # cfg.finetune_args.log_path = f'log/{current_time}/{cfg.finetune_args.task_name}'
 
     # if not osp.isdir(cfg.finetune_args.save_path):
     #     os.makedirs(cfg.finetune_args.save_path)
@@ -186,20 +188,22 @@ def main():
             finetune_loss = FinetuneMSELoss(mean=mean_task, std=std_task, args=cfg.finetune_args)
 
     # Set training configuration
-    lmdb_data_train = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
-    lmdb_data_valid = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
-    lmdb_data_test = load_data_finetune(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
+    lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+    lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+    lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
 
+    dataloader_valid = DataLoader(lmdb_data_valid, batch_size=cfg.finetune_args.eval_batch_size, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary))
+        
 
     lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
 
      
 
-    logger = TensorBoardLogger('tb_logs/finetune', name=cfg.finetune_args.dataset_name)
-    cfg.finetune_args.log_path = f'log/version_{logger.version}/{cfg.finetune_args.dataset_name}'
+    logger = TensorBoardLogger('tb_logs/finetune', name=cfg.finetune_args.task_name)
+    cfg.finetune_args.log_path = f'log/version_{logger.version}/{cfg.finetune_args.task_name}'
 
     lr_monitor = LearningRateMonitor(logging_interval='step')
-    if cfg.finetune_args.dataset_name in classification_task:
+    if cfg.finetune_args.task_name in classification_task:
         checkpoint_callback = ModelCheckpoint(
             monitor='val_res',
             mode='max',
@@ -208,12 +212,15 @@ def main():
             filename='best-checkpoint'
         )
         trainer = pl.Trainer(
-            max_epochs=20,
+            max_epochs=cfg.finetune_args.epoch,
             accelerator='gpu',
             val_check_interval=cfg.finetune_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
-            strategy="ddp"
+            # strategy="ddp"
+            gpus=1,  # 使用单个GPU
+            num_nodes=1,
+            # num_validation_steps=len(dataloader_valid)
         )
     else:
         checkpoint_callback = ModelCheckpoint(
@@ -237,4 +244,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

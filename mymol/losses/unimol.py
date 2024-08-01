@@ -37,7 +37,8 @@ class UniMolLoss(nn.Module):
             encoder_coord,
             x_norm,
             delta_encoder_pair_rep_norm,
-            loss_cs,
+            encoder_rep_2d,
+            encoder_rep_3d,
         ) = loss_input
         target = sample[target_key]["tokens_target"]
         if masked_tokens is not None:
@@ -87,7 +88,15 @@ class UniMolLoss(nn.Module):
             loss = loss + self.args.x_norm_loss * x_norm
             logging_output["x_norm_loss"] = x_norm.data
 
-        if self.args.cs_loss > 0 and loss_cs is not None:
+        if self.args.cs_loss > 0:
+             # infoNCE:
+            batch_size, num_atoms, dim = encoder_rep_2d.shape
+            sim_matrix = torch.matmul(encoder_rep_2d,encoder_rep_3d.transpose(1, 2)) / self.args.temperature
+            # positive_sim = torch.diagonal(sim_matrix, dim1=-2, dim2=-1).unsqueeze(1)
+            negative_sim = sim_matrix.flatten(0, 1)
+            labels = torch.zeros(batch_size * num_atoms, dtype=torch.long).to(encoder_rep_2d.device)
+            loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
+
             loss = loss + self.args.cs_loss * loss_cs
             logging_output["cs_loss"] = loss_cs.data
 

@@ -45,27 +45,7 @@ from tqdm import tqdm
 # from torch.utils.data.dataloader import default_collate
 import torch
 from typing import List, NamedTuple
-import yaml
-import os.path as osp
-
-class DictToObject(object):
-    def __init__(self, d):
-        self.__dict__.update(d)
-
-    def __repr__(self):
-        return str(self.__dict__)
-
-
-class Cfg:
-    def __init__(self, file_name):
-        file_path = osp.join('conf', file_name)
-        with open(file_path, "r") as f:
-            conf = yaml.safe_load(f)
-            # self.model_args = DictToObject(conf.get('model_args', {}))
-            # self.run_args = DictToObject(conf.get('run_args', {}))
-            # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
-            self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
-            self.finetune_args = DictToObject(conf.get('finetune_args', {}))
+from mymol.run import Cfg
 
 
     
@@ -215,20 +195,20 @@ if __name__ == "__main__":
     dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
     
     cfg = Cfg("run.yml")
-    cfg.finetune_args.seed = 1
-    if cfg.finetune_args.only_polar > 0:
-        cfg.finetune_args.remove_polar_hydrogen = True
-    elif cfg.finetune_args.only_polar < 0:
-        cfg.finetune_args.remove_polar_hydrogen = False
+    cfg.dataset_args.seed = 1
+    if cfg.run_args.only_polar > 0:
+        cfg.dataset_args.remove_polar_hydrogen = True
+    elif cfg.run_args.only_polar < 0:
+        cfg.dataset_args.remove_polar_hydrogen = False
     else:
-        cfg.finetune_args.remove_hydrogen = True
-        cfg.finetune_args.remove_polar_hydrogen = True
+        cfg.dataset_args.remove_hydrogen = True
+        cfg.dataset_args.remove_polar_hydrogen = True
 
     split = 'train'
     
-    lmdb_data = load_dataset(dictionary, 'qm7dft', split=split, args=cfg.finetune_args)
+    lmdb_data = load_dataset(dictionary, 'qm7dft', split=split, args=cfg.dataset_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         print(batch)
