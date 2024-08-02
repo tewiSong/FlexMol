@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
 import json
 import datetime
 import random
@@ -30,6 +30,7 @@ from pytorch_lightning.callbacks import LearningRateMonitor
 
 import multiprocessing as mp
 mp.set_start_method("fork")
+# mp.set_start_method("spawn")
 
 
 def set_logger(args):
@@ -108,7 +109,7 @@ def main():
 
     elif cfg.pretrain_args.dataset_name == 'pcqm':
         lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
-        lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, lr=cfg.pretrain_args.learning_rate, batch_size=cfg.pretrain_args.batch_size, dictionary=dictionary, warm_up_steps=cfg.pretrain_args.warm_up_steps, cool_down_rate=cfg.pretrain_args.cooldown_rate, epoch=cfg.pretrain_args.epoch)
+        lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_args)
 
         
 
@@ -177,7 +178,7 @@ def main():
             trainer = pl.Trainer(
                 max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,
-                gradient_clip_algorithm='value',
+                gradient_clip_algorithm='norm',
                 accelerator='gpu',
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,

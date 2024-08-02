@@ -23,30 +23,31 @@ class PolynomialDecayLR(_LRScheduler):
         decay = (1 - self.last_epoch / self.max_iters) ** self.power
         return [(base_lr - self.end_learning_rate) * decay + self.end_learning_rate for base_lr in self.base_lrs]
 
-class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
-    def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
-        self.warm_up_steps = warm_up_steps
-        self.cool_down_rate = cool_down_rate
-        super(WarmUpCoolDownScheduler, self).__init__(optimizer, last_epoch)
+# class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
+#     def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
+#         self.warm_up_steps = warm_up_steps
+#         self.cool_down_rate = cool_down_rate
+#         super(WarmUpCoolDownScheduler, self).__init__(optimizer, last_epoch)
 
-    def get_lr(self):
-        if self.last_epoch < self.warm_up_steps:
-            return [base_lr * (self.last_epoch + 1) / self.warm_up_steps for base_lr in self.base_lrs]
-        else:
-            return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
+#     def get_lr(self):
+#         if self.last_epoch < self.warm_up_steps:
+#             return [base_lr * (self.last_epoch + 1) / self.warm_up_steps for base_lr in self.base_lrs]
+#         else:
+#             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
 class MyLightningWOValidModule(pl.LightningModule):
-    def __init__(self, model, loss_fn, train_dataset, lr=1e-3, batch_size=32, dictionary=None, warm_up_steps=10000, cool_down_rate=1.4, epoch=26):
+    def __init__(self, model, loss_fn, train_dataset, dictionary, args):
         super(MyLightningWOValidModule, self).__init__()
         self.model = model
         self.loss_fn = loss_fn
-        self.lr = lr
-        self.batch_size = batch_size
+        self.lr = args.lr
+        self.batch_size = args.batch_size
         self.train_dataset = train_dataset
         self.dictionary = dictionary
-        self.warm_up_steps = warm_up_steps
-        self.cool_down_rate = cool_down_rate
-        self.epochs = epoch
+        self.warm_up_steps = args.warm_up_steps
+        # self.cool_down_rate = args.cool_down_rate
+        self.epochs = args.epoch
+        self.num_workers = args.num_workers
 
     def forward(self, masked_tokens, **x):
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
@@ -81,7 +82,7 @@ class MyLightningWOValidModule(pl.LightningModule):
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_with2d_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_with2d_fn(batch, self.dictionary))
         return dataloader
 
     

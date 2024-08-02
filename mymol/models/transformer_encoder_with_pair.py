@@ -9,7 +9,7 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from unicore.modules import TransformerEncoderLayer, LayerNorm
+from unicore.modules import TransformerEncoderLayer, LayerNorm, TransformerDecoderLayer
 
 
 class TransformerEncoderWithPair(nn.Module):

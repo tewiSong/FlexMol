@@ -8,7 +8,15 @@ from unicore import metrics
 from unicore.losses import UnicoreLoss, register_loss
 from torch import nn
 
+class SmoothMSELoss(nn.Module):
+    def __init__(self, epsilon=1e-6):
+        super(SmoothMSELoss, self).__init__()
+        self.epsilon = epsilon
 
+    def forward(self, input, target):
+        diff = input - target
+        return torch.mean(diff ** 2 + self.epsilon)
+    
 # @register_loss("unimol")
 class UniMolLoss(nn.Module):
     def __init__(self, dictionary, seed, args):
@@ -18,6 +26,7 @@ class UniMolLoss(nn.Module):
         self.dist_mean = 6.312581655060595
         self.dist_std = 3.3899264663911888
         self.args = args
+        self.criterion = SmoothMSELoss()
 
     def forward(self, loss_input, sample, masked_tokens, reduce=True):
         # input_key = "net_input"
@@ -39,6 +48,13 @@ class UniMolLoss(nn.Module):
             delta_encoder_pair_rep_norm,
             encoder_rep_2d,
             encoder_rep_3d,
+            decoder_mol_rep_2dto3d,
+            decoder_mol_rep_3dto2d,
+            #
+            graph_attn_bias_2d,
+            graph_attn_bias_3d,
+            decoder_attn_bias_2dto3d,
+            decoder_attn_bias_3dto2d,
         ) = loss_input
         target = sample[target_key]["tokens_target"]
         if masked_tokens is not None:
@@ -99,6 +115,12 @@ class UniMolLoss(nn.Module):
 
             loss = loss + self.args.cs_loss * loss_cs
             logging_output["cs_loss"] = loss_cs.data
+
+        if self.args.rec_loss > 0:
+            loss_rec_mol = self.criterion(encoder_rep_2d, decoder_mol_rep_3dto2d) + self.criterion(encoder_rep_3d, decoder_mol_rep_2dto3d)
+            loss_rec_pair = self.criterion(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + self.criterion(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
+            loss_rec =  loss_rec_mol + loss_rec_pair
+            loss = loss + self.args.rec_loss * loss_rec
 
         if (
             self.args.delta_pair_repr_norm_loss > 0

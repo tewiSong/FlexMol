@@ -9,9 +9,6 @@ import random
 sys.path.append('/home/stw/plMyMol')
 os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 from mymol.models import UniMolModel
-import torch.optim as optim
-from torch.utils.data import DataLoader
-from mymol.finetune import collate_fn
 
 from mymol.finetune import load_dataset
 # from mymol.finetune import MyLightningModule
@@ -191,9 +188,7 @@ def main():
     lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
     lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
     lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
-
-    dataloader_valid = DataLoader(lmdb_data_valid, batch_size=cfg.finetune_args.eval_batch_size, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary))
-        
+     
 
     lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
 
@@ -220,7 +215,6 @@ def main():
             # strategy="ddp"
             gpus=1,  # 使用单个GPU
             num_nodes=1,
-            # num_validation_steps=len(dataloader_valid)
         )
     else:
         checkpoint_callback = ModelCheckpoint(

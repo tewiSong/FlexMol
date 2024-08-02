@@ -10,40 +10,6 @@ from torch.optim.lr_scheduler import _LRScheduler
 
 import torch
 
-def merge_lists_by_key(log_list):
-    # 初始化一个空的合并后的列表
-    merged_list = []
-
-    # 使用 zip 并行迭代 log_list 中的所有列表
-    for items in zip(*log_list):
-        # 创建一个新的字典来存储合并后的结果
-        merged_dict = {}
-        for d in items:
-            for key, value in d.items():
-                if key not in merged_dict:
-                    if isinstance(value, torch.Tensor):
-                        merged_dict[key] = value
-                    elif isinstance(value, list):
-                        merged_dict[key] = value[:]
-                    elif isinstance(value, int):
-                        merged_dict[key] = value
-                    else:
-                        merged_dict[key] = [value]
-                else:
-                    if isinstance(value, torch.Tensor):
-                        merged_dict[key] = torch.cat((merged_dict[key], value), dim=0)
-                    elif isinstance(value, list):
-                        merged_dict[key].extend(value)
-                    elif isinstance(value, int):
-                        # 对于整数类型，假设我们希望累加它们
-                        merged_dict[key] += value
-                    else:
-                        merged_dict[key].append(value)
-        # 将合并后的字典添加到最终的列表中
-        merged_list.append(merged_dict)
-
-    return merged_list
-
 
 
 class PolynomialDecayLR(_LRScheduler):
@@ -80,6 +46,7 @@ class FinetuneLightningModule(pl.LightningModule):
         self.lr = args.learning_rate
         self.batch_size = args.batch_size
         self.train_dataset = train_dataset
+        self.num_workers = args.num_workers
         self.val_dataset = val_dataset
         self.test_dataset = test_dataset
         self.dictionary = dictionary
@@ -90,15 +57,15 @@ class FinetuneLightningModule(pl.LightningModule):
         self.loss_list_test = []
 
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
         return dataloader
 
     def val_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
         return dataloader
     
     def test_dataloader(self):
-        dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
         return dataloader
 
     def forward(self, classification_head_name, **x):
