@@ -44,6 +44,7 @@ class FinetuneLightningModule(pl.LightningModule):
         self.model = model
         self.loss_fn = loss_fn
         self.lr = args.learning_rate
+        self.power = args.power
         self.batch_size = args.batch_size
         self.train_dataset = train_dataset
         self.num_workers = args.num_workers
@@ -112,7 +113,7 @@ class FinetuneLightningModule(pl.LightningModule):
             optimizer, 
             max_iters=max_iters, 
             end_learning_rate=0.000001, 
-            power=2.0
+            power=self.power
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
 

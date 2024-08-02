@@ -1,4 +1,4 @@
-Uni-Mol: A Universal 3D Molecular Representation Learning Framework 
+branch: decoder 2d 3d seperate + cs learning + mlp as decoder + reconstruction loss
 ===================================================================
 
 [[Paper](https://openreview.net/forum?id=6K2RM6wVqKu)], [[Uni-Mol Docking Colab](https://colab.research.google.com/github/deepmodeling/Uni-Mol/blob/main/unimol/notebooks/unimol_binding_pose_demo.ipynb)]
