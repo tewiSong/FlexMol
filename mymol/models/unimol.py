@@ -10,9 +10,10 @@ from unicore import utils
 from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.modules import LayerNorm, init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
+from .transformer_decoder_with_pair import TransformerDecoderWithPair
 from typing import Dict, Any, List
 from torch import nn
-from unicore.modules import TransformerEncoderLayer
+from unicore.modules import TransformerEncoderLayer,TransformerDecoderLayer
 
 
 logger = logging.getLogger(__name__)
@@ -152,15 +153,15 @@ class UniMolModel(BaseUnicoreModel):
                     activation_dropout=args.activation_dropout,
                     activation_fn=args.activation_fn
                 )
-        # self.shared_self_attn_decoder = TransformerEncoderLayer(
-        #             embed_dim=args.encoder_embed_dim,
-        #             ffn_embed_dim=args.encoder_ffn_embed_dim,
-        #             attention_heads=args.encoder_attention_heads,
-        #             dropout=self.args.dropout,
-        #             attention_dropout=args.attention_dropout,
-        #             activation_dropout=args.activation_dropout,
-        #             activation_fn=args.activation_fn
-        #         )
+        self.shared_self_attn_decoder = TransformerDecoderLayer(
+                    embed_dim=args.encoder_embed_dim,
+                    ffn_embed_dim=args.encoder_ffn_embed_dim,
+                    attention_heads=args.encoder_attention_heads,
+                    dropout=self.args.dropout,
+                    attention_dropout=args.attention_dropout,
+                    activation_dropout=args.activation_dropout,
+                    activation_fn=args.activation_fn
+                )
         self.encoder_2d = TransformerEncoderWithPair(
             encoder_layers=self.args.encoder_layers,
             embed_dim=args.encoder_embed_dim,
@@ -206,65 +207,65 @@ class UniMolModel(BaseUnicoreModel):
             shared_attention_layer = self.shared_self_attn
         )
 
-        # self.decoder_3dto2d = TransformerEncoderWithPair(
-        #     encoder_layers=self.args.encoder_layers,
-        #     embed_dim=args.encoder_embed_dim,
-        #     ffn_embed_dim=args.encoder_ffn_embed_dim,
-        #     attention_heads=args.encoder_attention_heads,
-        #     emb_dropout=args.emb_dropout,
-        #     dropout=self.args.dropout,
-        #     attention_dropout=args.attention_dropout,
-        #     activation_dropout=args.activation_dropout,
-        #     max_seq_len=args.max_seq_len,
-        #     activation_fn=args.activation_fn,
-        #     no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
-        #     shared_attention_layer = self.shared_self_attn_decoder
+        self.decoder_3dto2d = TransformerDecoderWithPair(
+            decoder_layers=self.args.decoder_layers,
+            embed_dim=args.encoder_embed_dim,
+            ffn_embed_dim=args.encoder_ffn_embed_dim,
+            attention_heads=args.encoder_attention_heads,
+            emb_dropout=args.emb_dropout,
+            dropout=self.args.dropout,
+            attention_dropout=args.attention_dropout,
+            activation_dropout=args.activation_dropout,
+            max_seq_len=args.max_seq_len,
+            activation_fn=args.activation_fn,
+            no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+            shared_attention_layer = self.shared_self_attn_decoder
+        )
+
+        self.decoder_2dto3d = TransformerDecoderWithPair(
+            decoder_layers=self.args.decoder_layers,
+            embed_dim=args.encoder_embed_dim,
+            ffn_embed_dim=args.encoder_ffn_embed_dim,
+            attention_heads=args.encoder_attention_heads,
+            emb_dropout=args.emb_dropout,
+            dropout=self.args.dropout,
+            attention_dropout=args.attention_dropout,
+            activation_dropout=args.activation_dropout,
+            max_seq_len=args.max_seq_len,
+            activation_fn=args.activation_fn,
+            no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
+            shared_attention_layer = self.shared_self_attn_decoder
+        )
+
+        # self.decoder_mol_3dto2d = nn.Sequential(
+        #     nn.Linear(args.encoder_embed_dim, args.encoder_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_ffn_embed_dim, args.encoder_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_ffn_embed_dim, args.encoder_embed_dim)
+        # )
+        # self.decoder_pair_3dto2d = nn.Sequential(
+        #     nn.Linear(args.encoder_attention_heads, args.encoder_pair_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_pair_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_attention_heads)
         # )
 
-        self.decoder_mol_3dto2d = nn.Sequential(
-            nn.Linear(args.encoder_embed_dim, args.encoder_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_ffn_embed_dim, args.encoder_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_ffn_embed_dim, args.encoder_embed_dim)
-        )
-        self.decoder_pair_3dto2d = nn.Sequential(
-            nn.Linear(args.encoder_attention_heads, args.encoder_pair_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_pair_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_attention_heads)
-        )
-
-        # self.decoder_2dto3d = TransformerEncoderWithPair(
-        #     encoder_layers=self.args.encoder_layers,
-        #     embed_dim=args.encoder_embed_dim,
-        #     ffn_embed_dim=args.encoder_ffn_embed_dim,
-        #     attention_heads=args.encoder_attention_heads,
-        #     emb_dropout=args.emb_dropout,
-        #     dropout=self.args.dropout,
-        #     attention_dropout=args.attention_dropout,
-        #     activation_dropout=args.activation_dropout,
-        #     max_seq_len=args.max_seq_len,
-        #     activation_fn=args.activation_fn,
-        #     no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
-        #     shared_attention_layer = self.shared_self_attn_decoder
+        # self.decoder_mol_2dto3d = nn.Sequential(
+        #     nn.Linear(args.encoder_embed_dim, args.encoder_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_ffn_embed_dim, args.encoder_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_ffn_embed_dim, args.encoder_embed_dim)
         # )
-
-        self.decoder_mol_2dto3d = nn.Sequential(
-            nn.Linear(args.encoder_embed_dim, args.encoder_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_ffn_embed_dim, args.encoder_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_ffn_embed_dim, args.encoder_embed_dim)
-        )
-        self.decoder_pair_2dto3d = nn.Sequential(
-            nn.Linear(args.encoder_attention_heads, args.encoder_pair_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_pair_ffn_embed_dim),
-            nn.ReLU(),
-            nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_attention_heads)
-        )
+        # self.decoder_pair_2dto3d = nn.Sequential(
+        #     nn.Linear(args.encoder_attention_heads, args.encoder_pair_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_pair_ffn_embed_dim),
+        #     nn.ReLU(),
+        #     nn.Linear(args.encoder_pair_ffn_embed_dim, args.encoder_attention_heads)
+        # )
         
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
@@ -340,6 +341,14 @@ class UniMolModel(BaseUnicoreModel):
             padding_mask = None
         x = self.embed_tokens(src_tokens)
 
+        # src_tokens: tensor([[ 1,  4,  4,  ..., 10, 30,  2],
+        # [ 1,  4,  4,  ...,  2,  0,  0],
+        # [ 1,  4, 30,  ...,  6,  2,  0],
+        # ...,
+        # [ 1,  4,  4,  ...,  0,  0,  0],
+        # [ 1,  4,  4,  ...,  0,  0,  0],
+        # [ 1,  4,  4,  ...,  2,  0,  0]], device='cuda:0')
+
 
 
         if self.args.train_with_3d:
@@ -356,7 +365,7 @@ class UniMolModel(BaseUnicoreModel):
             graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
             graph_attn_bias_3d_copy = graph_attn_bias_3d.clone()
 
-            # 3d expert forward
+            # 3d expert encoder
             (
                 encoder_rep_3d,  # torch.Size([4, 19, 512])
                 encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
@@ -367,16 +376,27 @@ class UniMolModel(BaseUnicoreModel):
 
             encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
 
-            _, num_atoms, dim = encoder_rep_3d.size()
-            decoder_mol_rep_3dto2d = encoder_rep_3d.view(-1, dim)
-            decoder_mol_rep_3dto2d = self.decoder_mol_3dto2d(decoder_mol_rep_3dto2d)
-            decoder_mol_rep_3dto2d = decoder_mol_rep_3dto2d.reshape(-1, num_atoms, dim)
+            # _, num_atoms, dim = encoder_rep_3d.size()
+            # decoder_mol_rep_3dto2d = encoder_rep_3d.view(-1, dim)
+            # decoder_mol_rep_3dto2d = self.decoder_mol_3dto2d(decoder_mol_rep_3dto2d)
+            # decoder_mol_rep_3dto2d = decoder_mol_rep_3dto2d.reshape(-1, num_atoms, dim)
 
-            _, num_atoms,_,n_heads = encoder_pair_rep_3d.size()
-            decoder_pair_rep_3dto2d = encoder_pair_rep_3d.view(-1, n_heads)
-            decoder_pair_rep_3dto2d = self.decoder_pair_3dto2d(decoder_pair_rep_3dto2d)
-            decoder_pair_rep_3dto2d = decoder_pair_rep_3dto2d.reshape(-1,num_atoms, num_atoms, n_heads)
-            decoder_attn_bias_3dto2d = decoder_pair_rep_3dto2d.permute(0, 3, 1, 2).reshape(-1, num_atoms, num_atoms)
+            # _, num_atoms,_,n_heads = encoder_pair_rep_3d.size()
+            # decoder_pair_rep_3dto2d = encoder_pair_rep_3d.view(-1, n_heads)
+            # decoder_pair_rep_3dto2d = self.decoder_pair_3dto2d(decoder_pair_rep_3dto2d)
+            # decoder_pair_rep_3dto2d = decoder_pair_rep_3dto2d.reshape(-1,num_atoms, num_atoms, n_heads)
+            # decoder_attn_bias_3dto2d = decoder_pair_rep_3dto2d.permute(0, 3, 1, 2).reshape(-1, num_atoms, num_atoms)
+            
+            # 3d->2d expert decoder
+            bsz, num_atoms, dim = encoder_rep_3d.size()
+            x_target = torch.zeros_like(encoder_rep_3d).to(encoder_rep_3d.device)
+            (
+                decoder_mol_rep_3dto2d,  # torch.Size([4, 19, 512])
+                decoder_pair_rep_3dto2d,  # torch.Size([4, 19, 19, 64])
+                delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
+                x_norm_3dto2d,
+                delta_encoder_pair_rep_norm_3dto2d,
+            ) = self.decoder_3dto2d(x_target, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
         
         if self.args.train_with_2d:
