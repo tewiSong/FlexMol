@@ -7,7 +7,7 @@ import os.path as osp
 import sys
 import random
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
 from mymol.models import UniMolModel
 
 from mymol.finetune import load_dataset
@@ -212,7 +212,7 @@ def main():
             val_check_interval=cfg.finetune_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
-            # strategy="ddp"
+            # strategy="ddp",
             gpus=1,  # 使用单个GPU
             num_nodes=1,
         )
@@ -228,8 +228,11 @@ def main():
             max_epochs=cfg.finetune_args.epoch,
             accelerator='gpu',
             callbacks=[checkpoint_callback, lr_monitor],
+            val_check_interval=cfg.finetune_args.val_check_interval,
             logger=logger,
-            strategy="ddp"
+            # strategy="ddp"
+            gpus=1,  # 使用单个GPU
+            num_nodes=1,
         )
     
     
