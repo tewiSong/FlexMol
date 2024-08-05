@@ -15,9 +15,7 @@ from typing import Dict, Any, List
 from torch import nn
 from unicore.modules import TransformerEncoderLayer,TransformerDecoderLayer
 
-
 logger = logging.getLogger(__name__)
-
 
 @register_model("unimol")
 class UniMolModel(BaseUnicoreModel):
@@ -138,8 +136,12 @@ class UniMolModel(BaseUnicoreModel):
         self.args.dropout = args.dropout
         self.args.encoder_layers = args.encoder_layers
         self.padding_idx = dictionary.pad()
-        self.embed_tokens = nn.Embedding(
-            len(dictionary), args.encoder_embed_dim, self.padding_idx
+        self.max_len = len(dictionary)
+        self.embed_tokens_2d = nn.Embedding(
+            self.max_len, args.encoder_embed_dim, self.padding_idx
+        )
+        self.embed_tokens_3d = nn.Embedding(
+            self.max_len, args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
         
@@ -242,14 +244,14 @@ class UniMolModel(BaseUnicoreModel):
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
                 embed_dim=args.encoder_embed_dim,
-                output_dim=len(dictionary),
+                output_dim=self.max_len,
                 activation_fn=args.activation_fn,
                 weight=None,
             )
 
         K = 128
        
-        n_edge_type = len(dictionary) * len(dictionary) 
+        n_edge_type = self.max_len * self.max_len 
 
         self.batch_norm = nn.BatchNorm2d(num_features=args.encoder_attention_heads)
         
@@ -311,7 +313,7 @@ class UniMolModel(BaseUnicoreModel):
         padding_mask = src_tokens.eq(self.padding_idx)
         if not padding_mask.any():
             padding_mask = None
-        x = self.embed_tokens(src_tokens)
+        
 
         # src_tokens: tensor([[ 1,  4,  4,  ..., 10, 30,  2],
         # [ 1,  4,  4,  ...,  2,  0,  0],
@@ -321,9 +323,8 @@ class UniMolModel(BaseUnicoreModel):
         # [ 1,  4,  4,  ...,  0,  0,  0],
         # [ 1,  4,  4,  ...,  2,  0,  0]], device='cuda:0')
 
-
-
         if self.args.train_with_3d:
+            x_3d = self.embed_tokens_3d(src_tokens)
             def get_dist_features(dist, et):
                 n_node = dist.size(-1) # 19
                 gbf_feature = self.gbf(dist, et)  # torch.Size([4, 19, 19, 128])
@@ -344,22 +345,36 @@ class UniMolModel(BaseUnicoreModel):
                 delta_encoder_pair_rep_3d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_3d,
                 delta_encoder_pair_rep_norm_3d,
-            ) = self.encoder_3d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.encoder_3d(x_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
             encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
 
             
             # 3d->2d expert decoder
-            bsz, num_atoms, dim = encoder_rep_3d.size()
-            x_target = torch.zeros_like(encoder_rep_3d).to(encoder_rep_3d.device)
-            (
-                decoder_mol_rep_3dto2d,  # torch.Size([4, 19, 512])
-                decoder_attn_bias_3dto2d,  # torch.Size([4, 19, 19, 64])
-                delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
-                x_norm_3dto2d,
-                delta_encoder_pair_rep_norm_3dto2d,
-            ) = self.decoder_3dto2d(x_target, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            bsz, num_atoms, dim = x_3d.size()
+            x_decoder_input = torch.zeros_like(x_3d).to(x_3d.device)  # Start with zero vector
 
+            decoder_output_mol_rep_3dto2d = torch.zeros(bsz, self.max_len, dim).to(x_3d.device)
+            decoder_output_attn_bias_3dto2d = torch.zeros(bsz, self.max_len, self.max_len, dim).to(x_3d.device)
+            
+            # Adding position encoding to the target embeddings
+    
+            for t in range(1, self.max_len):
+                # decoder_input_emb = torch.cat([x_decoder_input, position_encoding[:, :x_decoder_input.size(1), :]], dim=1)
+                # output = self.decoder(decoder_input_emb, memory, tgt_mask=tgt_mask, memory_key_padding_mask=src_key_padding_mask)
+                (
+                    decoder_output_mol_rep_3dto2d,  # torch.Size([4, 19, 512])
+                    decoder_attn_bias_3dto2d,  # torch.Size([4, 19, 19, 64])
+                    delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
+                    x_norm_3dto2d,
+                    delta_encoder_pair_rep_norm_3dto2d,
+                ) = self.decoder_3dto2d(x_decoder_input, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+
+                next_token = self.fc_out(x_decoder_input[:, -1])
+                decoder_output_mol_rep_3dto2d[:, t] = next_token
+
+                decoder_input = torch.cat([decoder_input, next_token.unsqueeze(1)], dim=1)
+                
             graph_attn_bias = graph_attn_bias_3d_copy
             decoder_attn_bias = decoder_attn_bias_3dto2d
             decoder_mol_rep = decoder_mol_rep_3dto2d + encoder_rep_3d
@@ -370,6 +385,7 @@ class UniMolModel(BaseUnicoreModel):
             delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_3d + delta_encoder_pair_rep_norm_3dto2d
         
         if self.args.train_with_2d:
+            x_2d = self.embed_tokens_2d(src_tokens)
             def get_2d_features(edge_input):
                 spatial_pos_ = src_spatial_pos.clone()
                 spatial_pos_[spatial_pos_ == 0] = 1  # set pad to 1
@@ -397,7 +413,6 @@ class UniMolModel(BaseUnicoreModel):
                 
                 return edge_input
 
-
             def get_2d_adj_features(edge_input):
                 n_node = edge_input.size(1)
                 edge_input = self.edge_encoder(edge_input)  # torch.Size([4, 19, 19, 3, 128])
@@ -423,7 +438,7 @@ class UniMolModel(BaseUnicoreModel):
                 delta_encoder_pair_rep_2d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_2d,
                 delta_encoder_pair_rep_norm_2d,
-            ) = self.encoder_2d(x, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
+            ) = self.encoder_2d(x_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
 
             encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
             delta_encoder_pair_rep_2d[delta_encoder_pair_rep_2d == float("-inf")] = 0
@@ -436,7 +451,6 @@ class UniMolModel(BaseUnicoreModel):
                 x_norm_2dto3d,
                 delta_encoder_pair_rep_norm_2dto3d,
             ) = self.decoder_2dto3d(x_target, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
-
 
             graph_attn_bias = graph_attn_bias_2d_copy 
             decoder_attn_bias = decoder_attn_bias_2dto3d
@@ -473,7 +487,6 @@ class UniMolModel(BaseUnicoreModel):
         encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
         delta_encoder_pair_rep_mm[delta_encoder_pair_rep_mm == float("-inf")] = 0
         
-
 
         # stw end
 
@@ -512,8 +525,6 @@ class UniMolModel(BaseUnicoreModel):
 
            
 
-
-
         if classification_head_name is not None:
             logits = self.classification_heads[classification_head_name](encoder_rep)
         if self.args.mode == 'infer':
@@ -551,7 +562,6 @@ class UniMolModel(BaseUnicoreModel):
                     # stw
                 )
 
-
     def register_classification_head(
         self, name, num_classes=None, inner_dim=None, **kwargs
     ):
@@ -581,7 +591,6 @@ class UniMolModel(BaseUnicoreModel):
     def get_num_updates(self):
         return self._num_updates
 
-
 class MaskLMHead(nn.Module):
     """Head for masked language modeling."""
 
@@ -609,7 +618,6 @@ class MaskLMHead(nn.Module):
         x = F.linear(x, self.weight) + self.bias
         return x
 
-
 class ClassificationHead(nn.Module):
     """Head for sentence-level classification tasks."""
 
@@ -636,7 +644,6 @@ class ClassificationHead(nn.Module):
         x = self.out_proj(x)
         return x
 
-
 class NonLinearHead(nn.Module):
     """Head for simple classification tasks."""
 
@@ -658,7 +665,6 @@ class NonLinearHead(nn.Module):
         x = self.activation_fn(x)
         x = self.linear2(x)
         return x
-
 
 class DistanceHead(nn.Module):
     def __init__(
@@ -682,13 +688,11 @@ class DistanceHead(nn.Module):
         x = (x + x.transpose(-1, -2)) * 0.5
         return x
 
-
 @torch.jit.script
 def gaussian(x, mean, std):
     pi = 3.14159
     a = (2 * pi) ** 0.5
     return torch.exp(-0.5 * (((x - mean) / std) ** 2)) / (a * std)
-
 
 class GaussianLayer(nn.Module):
     def __init__(self, K=128, edge_types=1024):
@@ -712,7 +716,6 @@ class GaussianLayer(nn.Module):
         std = self.stds.weight.float().view(-1).abs() + 1e-5
         return gaussian(x.float(), mean, std).type_as(self.means.weight)
 
-
 @register_model_architecture("unimol", "unimol")
 def base_architecture(args):
     args.encoder_layers = getattr(args, "encoder_layers", 15)
@@ -734,8 +737,6 @@ def base_architecture(args):
     args.x_norm_loss = getattr(args, "x_norm_loss", -1.0)
     args.delta_pair_repr_norm_loss = getattr(args, "delta_pair_repr_norm_loss", -1.0)
 
-
 @register_model_architecture("unimol", "unimol_base")
 def unimol_base_architecture(args):
     base_architecture(args)
-
