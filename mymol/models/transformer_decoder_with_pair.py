@@ -116,9 +116,7 @@ class TransformerDecoderWithPair(nn.Module):
         attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask)
 
         for i in range(len(self.layers)):
-            x, attn_mask, _ = self.layers[i](
-                x, padding_mask=padding_mask, attn_bias=attn_mask, return_attn=True
-            )
+            x, attn_mask, _ = self.layers[i](x, encoder_out, attn_mask, padding_mask, encoder_attn_bias, encoder_padding_mask)
 
         def norm_loss(x, eps=1e-10, tolerance=1.0):
             x = x.float()
