@@ -112,6 +112,8 @@ class TransformerEncoderWithPair(nn.Module):
         assert attn_mask is not None
         attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask)
 
+        merged_attn_mask = attn_mask
+
         for i in range(len(self.layers)):
             x, attn_mask, _ = self.layers[i](
                 x, padding_mask=padding_mask, attn_bias=attn_mask, return_attn=True
@@ -159,7 +161,7 @@ class TransformerEncoderWithPair(nn.Module):
         if self.final_head_layer_norm is not None:
             delta_pair_repr = self.final_head_layer_norm(delta_pair_repr)
 
-        return x, attn_mask, delta_pair_repr, x_norm, delta_pair_repr_norm
+        return x, attn_mask, delta_pair_repr, x_norm, delta_pair_repr_norm, merged_attn_mask
 
 
 # num_layers = 16
