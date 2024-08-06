@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from unicore.modules import LayerNorm
-from mymol.models import TransformerDecoderLayer
+from .transformer_decoder_layer import TransformerDecoderLayer
 
 
 class TransformerDecoderWithPair(nn.Module):
