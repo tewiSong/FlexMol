@@ -11,3 +11,4 @@ dataset/train.lmdb
 log/
 tensorboard/
 tb_logs/
+conf/
