@@ -9,7 +9,8 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from unicore.modules import LayerNorm, TransformerDecoderLayer
+from unicore.modules import LayerNorm
+from mymol.models import TransformerDecoderLayer
 
 
 class TransformerDecoderWithPair(nn.Module):
@@ -97,7 +98,7 @@ class TransformerDecoderWithPair(nn.Module):
         # account for padding while computing the representation
         if padding_mask is not None:
             x = x * (1 - padding_mask.unsqueeze(-1).type_as(x))
-        input_attn_mask = attn_mask
+        # input_attn_mask = attn_mask
         input_padding_mask = padding_mask
 
         def fill_attn_mask(attn_mask, padding_mask, fill_val=float("-inf")):
@@ -140,7 +141,7 @@ class TransformerDecoderWithPair(nn.Module):
         if self.final_layer_norm is not None:
             x = self.final_layer_norm(x)
 
-        delta_pair_repr = attn_mask - input_attn_mask
+        delta_pair_repr = attn_mask
         delta_pair_repr, _ = fill_attn_mask(delta_pair_repr, input_padding_mask, 0)
         attn_mask = (
             attn_mask.view(bsz, -1, seq_len, seq_len).permute(0, 2, 3, 1).contiguous()
