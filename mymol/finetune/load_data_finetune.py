@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/MyMol')
+sys.path.append('~/MyMol')
 
 import numpy as np
 from unicore.data import (
@@ -115,7 +115,7 @@ def load_dataset(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
+    split_path = '~/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -192,7 +192,7 @@ def load_dataset(dictionary, task, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('~/dataset/unimol_pretrain/dict.txt')
     
     cfg = Cfg("run.yml")
     cfg.dataset_args.seed = 1

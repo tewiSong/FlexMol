@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/plMyMol')
+sys.path.append('~/plMyMol')
 # os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 
 import numpy as np
@@ -210,8 +210,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/pcqm4m_2d3d_train.lmdb'
-    # split_path = '/home/stw/dataset/pcqm_2d3d/' + split + '.lmdb'
+    split_path = '../dataset/pcqm_2d3d/train.lmdb'
 
     noise_type = 'uniform'
     noise = 1.0
@@ -320,7 +319,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     cfg = Cfg("run.yml")
     cfg.pretrain_args.seed = 1

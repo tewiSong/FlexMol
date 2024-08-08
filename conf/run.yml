@@ -18,10 +18,10 @@ pretrain_args:
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-  batch_size: 64
-  eval_batch_size: 64
+  batch_size: 128
+  eval_batch_size: 128
   encoder_pair_ffn_embed_dim: 128
-  lr: 0.0001
+  lr: 0.00005
   power: 1.0
   do_train: True
   do_valid: False
@@ -29,7 +29,7 @@ pretrain_args:
   warm_up_steps: 200000
   cooldown_rate: 1.4
   temperature: 0.4
-  cs_loss: 0.004
+  cs_loss: 0.005
   rec_loss: 1
   encoder_layers: 7
   decoder_layers: 7
@@ -44,7 +44,7 @@ pretrain_args:
   only_polar: 0
   device: cuda
 finetune_args:
-  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_7/checkpoints/best-checkpoint.ckpt
+  model_path: ~/plMyMol/tb_logs/pcqm/version_7/checkpoints/best-checkpoint.ckpt
   do_train: True
   do_validate: True
   do_test: True

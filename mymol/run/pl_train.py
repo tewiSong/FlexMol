@@ -5,14 +5,15 @@ import logging
 import os
 import os.path as osp
 import sys
-sys.path.append('/home/stw/plMyMol')
+sys.path.append('~/plMyMol')
 os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import yaml
 import datetime
 import random
-from mymol.models import UniMolModel
+
 import torch.optim as optim
 from mymol.run import load_dataset, load_pcqm_dataset, collate_fn, Cfg
+from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
 from mymol.run import MyLightningModule
 from mymol.run import MyLightningWOValidModule
@@ -90,7 +91,7 @@ def main():
     # Initialize dataset
     # data_dir = osp.join('data', cfg.pretrain_args.dataset)
     # processed_path = osp.join(data_dir, 'processed')
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_args.only_polar > 0:

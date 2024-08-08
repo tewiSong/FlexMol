@@ -1,7 +1,5 @@
 import pytorch_lightning as pl
 from torch.optim import Adam
-import sys
-sys.path.append('/home/stw/plMyMol/')
 from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
 

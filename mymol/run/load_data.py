@@ -5,7 +5,7 @@
 import logging
 import os
 import sys
-sys.path.append('/home/stw/plMyMol')
+sys.path.append('~/plMyMol')
 
 import numpy as np
 from unicore.data import (
@@ -116,8 +116,8 @@ def load_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    # split_path = '/home/stw/MyMol/dataset/' + split + '.lmdb'
-    split_path = '/home/stw/dataset/unimol_pretrain/' + split + '.lmdb'
+    # split_path = '~/MyMol/dataset/' + split + '.lmdb'
+    split_path = '~/dataset/unimol_pretrain/' + split + '.lmdb'
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
     noise_type = 'uniform'
@@ -248,7 +248,7 @@ def load_dataset(dictionary, mask_idx, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/MyMol/dataset/dict.txt')
+    dictionary = Dictionary.load('~/MyMol/dataset/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     lmdb_data = load_dataset(dictionary, mask_idx)
     

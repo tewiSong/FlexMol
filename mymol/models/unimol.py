@@ -360,9 +360,8 @@ class UniMolModel(BaseUnicoreModel):
             bsz, num_atoms, dim = x_3d.size()
             bsz, num_atoms,_, n_heads = encoder_pair_rep_3d.size()
             causal_mask = torch.tril(torch.ones(num_atoms, num_atoms, dtype=torch.float32))
-            attn_bias = (1.0 - causal_mask) * float('-inf')
-            attn_bias = attn_bias.unsqueeze(0).unsqueeze(1).expand(bsz,n_heads, -1, -1).to(x_3d.device)
-
+            attn_bias = (1.0 - causal_mask) * -1e9  # 使用一个大负数代替 '-inf'
+            attn_bias = attn_bias.unsqueeze(0).unsqueeze(1).expand(bsz, n_heads, -1, -1).to(x_3d.device)
             (
                 decoder_output_3dto2d,  # torch.Size([4, 19, 512])
                 decoder_attn_bias_3dto2d,  # torch.Size([4, 19, 19, 64])
@@ -444,7 +443,7 @@ class UniMolModel(BaseUnicoreModel):
             bsz, num_atoms, dim = x_2d.size()
             bsz, num_atoms,_, n_heads = encoder_pair_rep_2d.size()
             causal_mask = torch.tril(torch.ones(num_atoms, num_atoms, dtype=torch.float32))
-            attn_bias = (1.0 - causal_mask) * float('-inf')
+            attn_bias = (1.0 - causal_mask) * float('-1e9')
             attn_bias = attn_bias.unsqueeze(0).unsqueeze(1).expand(bsz,n_heads, -1, -1).to(x_2d.device)
 
             (
@@ -456,7 +455,7 @@ class UniMolModel(BaseUnicoreModel):
             ) = self.decoder_2dto3d(x_3d, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=attn_bias, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
             decoder_output_2dto3d[decoder_output_2dto3d == float("-inf")] = 0
-            decoder_output_2dto3d[decoder_output_2dto3d == float("-inf")] = 0
+            decoder_attn_bias_2dto3d[decoder_attn_bias_2dto3d == float("-inf")] = 0
 
     
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
@@ -512,7 +511,8 @@ class UniMolModel(BaseUnicoreModel):
 
         encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
         delta_encoder_pair_rep_mm[delta_encoder_pair_rep_mm == float("-inf")] = 0
-        
+        encoder_rep_mm[encoder_rep_mm == float("-inf")] = 0
+        encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
 
 
         # stw end

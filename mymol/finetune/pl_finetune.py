@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 import random
-sys.path.append('/home/stw/plMyMol')
+sys.path.append('~/plMyMol')
 os.environ["CUDA_VISIBLE_DEVICES"] = "1,2" 
 from mymol.models import UniMolModel
 
@@ -142,7 +142,7 @@ def main():
     hparam_dict['seed'] = seed
 
 
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('~/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     if cfg.finetune_args.only_polar > 0:
         cfg.finetune_args.remove_polar_hydrogen = True
