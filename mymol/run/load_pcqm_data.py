@@ -210,7 +210,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '../dataset/pcqm_2d3d/train.lmdb'
+    split_path = '../dataset/pcqm4m_2d3d_train.lmdb'
 
     noise_type = 'uniform'
     noise = 1.0

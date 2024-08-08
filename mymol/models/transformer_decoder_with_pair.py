@@ -141,6 +141,7 @@ class TransformerDecoderWithPair(nn.Module):
         if self.final_layer_norm is not None:
             x = self.final_layer_norm(x)
 
+        attn_mask = torch.where(attn_mask < -1e8, torch.tensor(0.0), attn_mask)
         delta_pair_repr = attn_mask
         delta_pair_repr, _ = fill_attn_mask(delta_pair_repr, input_padding_mask, 0)
         attn_mask = (

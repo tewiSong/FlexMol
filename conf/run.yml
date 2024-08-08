@@ -18,8 +18,8 @@ pretrain_args:
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-  batch_size: 128
-  eval_batch_size: 128
+  batch_size: 64
+  eval_batch_size: 64
   encoder_pair_ffn_embed_dim: 128
   lr: 0.00005
   power: 1.0
@@ -29,7 +29,7 @@ pretrain_args:
   warm_up_steps: 200000
   cooldown_rate: 1.4
   temperature: 0.4
-  cs_loss: 0.005
+  cs_loss: 2.5
   rec_loss: 1
   encoder_layers: 7
   decoder_layers: 7

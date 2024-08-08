@@ -5,8 +5,8 @@ import logging
 import os
 import os.path as osp
 import sys
-sys.path.append('~/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+sys.path.append('home/stw/plMyMol')
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
 import yaml
 import datetime
 import random
@@ -183,7 +183,7 @@ def main():
                 max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
-                accelerator='gpu',
+                accelerator=cfg.pretrain_args.device,
                 callbacks=[checkpoint_callback, config_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp"
