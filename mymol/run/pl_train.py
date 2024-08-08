@@ -6,15 +6,10 @@ import os
 import os.path as osp
 import sys
 sys.path.append('/home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
-import json
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+import yaml
 import datetime
 import random
-import numpy as np
-from tqdm import tqdm
-# from MyMol.mymol.run.utils import Cfg
-from torch.utils.tensorboard import SummaryWriter
-from torch.utils.data import DataLoader
 from mymol.models import UniMolModel
 import torch.optim as optim
 from mymol.run import load_dataset, load_pcqm_dataset, collate_fn, Cfg
@@ -23,15 +18,22 @@ from mymol.run import MyLightningModule
 from mymol.run import MyLightningWOValidModule
 from unicore.data import Dictionary
 
-from pytorch_lightning.callbacks import ModelCheckpoint
+from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
 from pytorch_lightning.callbacks import LearningRateMonitor
+
 
 
 import multiprocessing as mp
 mp.set_start_method("fork")
 # mp.set_start_method("spawn")
 
+
+class SaveConfigCallback(Callback):
+    def on_save_checkpoint(self, trainer, pl_module):
+        config = pl_module.hparams
+        with open(os.path.join(trainer.checkpoint_callback.dirpath, "config.yaml"), "w") as file:
+            yaml.safe_dump(config, file)
 
 def set_logger(args):
     """
@@ -149,6 +151,7 @@ def main():
         cfg.pretrain_args.log_path = f'log/version_{logger.version}/{cfg.pretrain_args.dataset_name}'
         set_logger(cfg.pretrain_args)
         lr_monitor = LearningRateMonitor(logging_interval='step')
+        config_callback = SaveConfigCallback()
         if cfg.pretrain_args.dataset_name == 'unimol':
             checkpoint_callback = ModelCheckpoint(
                 monitor='val_loss',
@@ -156,14 +159,14 @@ def main():
                 save_top_k=1,
                 verbose=True,
                 filename='best-checkpoint'
-            )
+            ) 
             trainer = pl.Trainer(
-                max_epochs=20,
+                max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
                 accelerator='gpu',
                 val_check_interval=cfg.pretrain_args.val_check_interval,
-                callbacks=[checkpoint_callback, lr_monitor],
+                callbacks=[checkpoint_callback, config_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp"
             )
@@ -180,14 +183,10 @@ def main():
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
                 accelerator='gpu',
-                callbacks=[checkpoint_callback, lr_monitor],
+                callbacks=[checkpoint_callback, config_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp"
             )
-
-
-    
-
 
     
     trainer.fit(lightning_module)
