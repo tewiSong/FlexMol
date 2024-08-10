@@ -101,7 +101,10 @@ class TransformerDecoderWithPair(nn.Module):
         input_attn_mask = attn_mask
         input_padding_mask = padding_mask
 
-        def fill_attn_mask(attn_mask, padding_mask, fill_val=float("-inf")):
+        if padding_mask is None:
+            attn_mask = attn_mask.view(-1, seq_len, seq_len)
+
+        def fill_attn_mask(attn_mask, padding_mask, input_attn_mask, fill_val=float("-inf")):
             if attn_mask is not None and padding_mask is not None:
                 # merge key_padding_mask and attn_mask
                 attn_mask = attn_mask.view(x.size(0), -1, seq_len, seq_len)
@@ -114,7 +117,7 @@ class TransformerDecoderWithPair(nn.Module):
             return attn_mask, padding_mask
 
         assert attn_mask is not None
-        attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask)
+        attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask, input_attn_mask)
 
         for i in range(len(self.layers)):
             x, attn_mask, _ = self.layers[i](x, encoder_out, attn_mask, padding_mask, encoder_attn_bias, encoder_padding_mask)

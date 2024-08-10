@@ -4,8 +4,7 @@
 
 import logging
 import os
-import sys
-sys.path.append('~/MyMol')
+
 
 import numpy as np
 from unicore.data import (
