@@ -34,7 +34,7 @@ pretrain_args:
   encoder_layers: 7
   decoder_layers: 7
   max_steps: 100000000
-  epoch: 26
+  epoch: 3
   dropout: 0.1
   valid_steps: 10000
   num_workers: 0
@@ -53,8 +53,8 @@ finetune_args:
   init_checkpoint:
   encoder_layers: 7
   decoder_layers: 7
-  task_name: bbbp
-  num_classes: 2
+  task_name: qm9dft
+  num_classes: 3
   conf_size: 11
   batch_size: 128
   eval_batch_size: 128
@@ -66,7 +66,7 @@ finetune_args:
   max_steps: 1000000
   epoch: 40
   dropout: 0.0
-  val_check_interval: 5
+  val_check_interval: 200
   num_workers: 0
   init_checkpoint:
   wd: 0.0001

@@ -10,7 +10,7 @@ import torch
 import torch.nn.functional as F
 from unicore import utils
 from torch import nn
-from .mh_attn import SelfMultiheadAttention, CrossMultiheadAttention
+from .mh_attn_with_causal_mask import SelfMultiheadAttention, CrossMultiheadAttention
 from unicore.modules import LayerNorm
 
 class TransformerDecoderLayer(nn.Module):
