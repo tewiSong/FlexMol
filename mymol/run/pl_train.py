@@ -31,9 +31,9 @@ mp.set_start_method("fork")
 
 
 class SaveConfigCallback(Callback):
-    def on_save_checkpoint(self, trainer, pl_module):
+    def on_save_checkpoint(self, trainer, pl_module, checkpoint):
         config = pl_module.hparams
-        with open(os.path.join(trainer.checkpoint_callback.dirpath, "config.yaml"), "w") as file:
+        with open('conf/run,yml', "w") as file:
             yaml.safe_dump(config, file)
 
 def set_logger(args):
@@ -152,7 +152,7 @@ def main():
         cfg.pretrain_args.log_path = f'log/version_{logger.version}/{cfg.pretrain_args.dataset_name}'
         set_logger(cfg.pretrain_args)
         lr_monitor = LearningRateMonitor(logging_interval='step')
-        config_callback = SaveConfigCallback()
+        # config_callback = SaveConfigCallback()
         if cfg.pretrain_args.dataset_name == 'unimol':
             checkpoint_callback = ModelCheckpoint(
                 monitor='val_loss',
@@ -167,7 +167,7 @@ def main():
                 gradient_clip_algorithm='norm',
                 accelerator='gpu',
                 val_check_interval=cfg.pretrain_args.val_check_interval,
-                callbacks=[checkpoint_callback, config_callback, lr_monitor],
+                callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp"
             )
@@ -184,7 +184,7 @@ def main():
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
                 accelerator=cfg.pretrain_args.device,
-                callbacks=[checkpoint_callback, config_callback, lr_monitor],
+                callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp"
             )

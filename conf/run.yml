@@ -44,26 +44,28 @@ pretrain_args:
   only_polar: 0
   device: cuda
 finetune_args:
-  model_path: ~/plMyMol/tb_logs/pcqm/version_7/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/pcqm/version_35/checkpoints/best-checkpoint.ckpt
   do_train: True
   do_validate: True
   do_test: True
   train_with_2d: False
   train_with_3d: True
   init_checkpoint:
-  task_name: bbbp
-  num_classes: 2
+  encoder_layers: 7
+  decoder_layers: 7
+  task_name: qm8dft
+  num_classes: 12
   conf_size: 11
-  batch_size: 128
-  eval_batch_size: 128
-  learning_rate: 0.0002
+  batch_size: 64
+  eval_batch_size: 64
+  learning_rate: 0.0001
   power: 1.0
   save_steps: 10000
   warm_up_steps: 30000
   cooldown_rate: 1.4
   max_steps: 1000000
-  epoch: 40
-  dropout: 0.1
+  epoch: 60
+  dropout: 0.0
   val_check_interval: 5
   num_workers: 0
   init_checkpoint:

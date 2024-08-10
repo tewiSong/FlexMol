@@ -470,7 +470,7 @@ class UniMolModel(BaseUnicoreModel):
             mol_rep = decoder_output_2dto3d + decoder_output_3dto2d
             x_norm = x_norm_2d + x_norm_3d
             x_norm_decoder = x_norm_2dto3d + x_norm_3dto2d
-            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
+            # encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
             delta_encoder_pair_rep = delta_encoder_pair_rep_2d + delta_encoder_pair_rep_3d
             delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_2dto3d + delta_encoder_pair_rep_norm_3dto2d
@@ -480,22 +480,22 @@ class UniMolModel(BaseUnicoreModel):
             attn_bias = decoder_attn_bias_3dto2d + graph_attn_bias_3d_copy
             mol_rep = decoder_output_3dto2d + encoder_rep_3d
        
-            x_norm = x_norm_2d + x_norm_3d
+            x_norm = x_norm_3d
             x_norm_decoder = x_norm_3dto2d
-            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
+            # encoder_pair_rep = encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
             delta_encoder_pair_rep = delta_encoder_pair_rep_3d
-            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
+            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_3d
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_3dto2d
         else:
             # 2d only
             attn_bias = decoder_attn_bias_3dto2d + graph_attn_bias_2d_copy
             mol_rep = decoder_output_2dto3d + encoder_rep_2d
  
-            x_norm = x_norm_2d + x_norm_3d
+            x_norm = x_norm_2d
             x_norm_decoder = x_norm_2dto3d
-            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d  # torch.Size([64, 22, 22, 64])
+            # encoder_pair_rep = encoder_pair_rep_2d  # torch.Size([64, 22, 22, 64])
             delta_encoder_pair_rep = delta_encoder_pair_rep_2d 
-            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
+            delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d 
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_2dto3d
 
     

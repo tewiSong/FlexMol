@@ -98,7 +98,7 @@ class TransformerDecoderWithPair(nn.Module):
         # account for padding while computing the representation
         if padding_mask is not None:
             x = x * (1 - padding_mask.unsqueeze(-1).type_as(x))
-        # input_attn_mask = attn_mask
+        input_attn_mask = attn_mask
         input_padding_mask = padding_mask
 
         def fill_attn_mask(attn_mask, padding_mask, fill_val=float("-inf")):
