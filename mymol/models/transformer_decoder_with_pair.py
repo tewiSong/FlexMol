@@ -104,7 +104,7 @@ class TransformerDecoderWithPair(nn.Module):
         if padding_mask is None:
             attn_mask = attn_mask.view(-1, seq_len, seq_len)
 
-        def fill_attn_mask(attn_mask, padding_mask, input_attn_mask, fill_val=float("-inf")):
+        def fill_attn_mask(attn_mask, padding_mask, fill_val=float("-inf")):
             if attn_mask is not None and padding_mask is not None:
                 # merge key_padding_mask and attn_mask
                 attn_mask = attn_mask.view(x.size(0), -1, seq_len, seq_len)
@@ -117,10 +117,10 @@ class TransformerDecoderWithPair(nn.Module):
             return attn_mask, padding_mask
 
         assert attn_mask is not None
-        attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask, input_attn_mask)
+        attn_mask, padding_mask = fill_attn_mask(attn_mask, padding_mask)
 
         for i in range(len(self.layers)):
-            x, attn_mask, _ = self.layers[i](x, encoder_out, attn_mask, padding_mask, encoder_attn_bias, encoder_padding_mask)
+            x, attn_mask = self.layers[i](x, encoder_out, attn_mask, padding_mask, encoder_attn_bias, encoder_padding_mask)
 
         def norm_loss(x, eps=1e-10, tolerance=1.0):
             x = x.float()
@@ -144,8 +144,8 @@ class TransformerDecoderWithPair(nn.Module):
         if self.final_layer_norm is not None:
             x = self.final_layer_norm(x)
 
-        attn_mask = torch.where(attn_mask < -1e8, torch.tensor(0.0), attn_mask)
-        delta_pair_repr = attn_mask
+        # attn_mask[attn_mask == float("-inf")] = 0
+        delta_pair_repr = attn_mask - input_attn_mask
         delta_pair_repr, _ = fill_attn_mask(delta_pair_repr, input_padding_mask, 0)
         attn_mask = (
             attn_mask.view(bsz, -1, seq_len, seq_len).permute(0, 2, 3, 1).contiguous()

@@ -81,14 +81,15 @@ class TransformerDecoderLayer(nn.Module):
         residual = x
         if not self.post_ln:
             x = self.self_attn_layer_norm(x)
+            
         # new added
-        x = self.self_attn(
+        x, attn_weights= self.self_attn(
             query=x,
             key_padding_mask=padding_mask,
             attn_bias=attn_bias,
-            return_attn=True,
+            # return_attn=True,
         )
-        x, attn_weights, attn_probs = x
+        # x, attn_weights, attn_probs = x
         x = F.dropout(x, p=self.dropout, training=self.training)
         x = residual + x
         if self.post_ln:
@@ -123,4 +124,4 @@ class TransformerDecoderLayer(nn.Module):
         x = residual + x
         if self.post_ln:
             x = self.final_layer_norm(x)
-        return x, attn_weights, attn_probs
+        return x, attn_weights

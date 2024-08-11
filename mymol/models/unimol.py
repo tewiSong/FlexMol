@@ -264,7 +264,7 @@ class UniMolModel(BaseUnicoreModel):
        
         n_edge_type = len(dictionary) * len(dictionary) 
 
-        self.batch_norm = nn.BatchNorm2d(num_features=args.encoder_attention_heads)
+        # self.batch_norm = nn.BatchNorm2d(num_features=args.encoder_attention_heads)
         
 
         # stw: add
@@ -338,11 +338,12 @@ class UniMolModel(BaseUnicoreModel):
                 graph_attn_bias = gbf_result
                 graph_attn_bias = graph_attn_bias.permute(0, 3, 1, 2).contiguous()  # torch.Size([4, 64, 19, 19])
                 # 
-                graph_attn_bias = self.batch_norm(graph_attn_bias)
+                # graph_attn_bias = self.batch_norm(graph_attn_bias)
                 graph_attn_bias = graph_attn_bias.view(-1, n_node, n_node)  # torch.Size([256, 19, 19])
                 return graph_attn_bias
             graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
             graph_attn_bias_3d_copy = graph_attn_bias_3d.clone()
+            # graph_attn_bias_3d_copy[graph_attn_bias_3d_copy == float("-inf")] = 0
 
             # 3d expert forward
             (
@@ -398,10 +399,11 @@ class UniMolModel(BaseUnicoreModel):
                 return edge_input
 
             graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
-            graph_attn_bias_2d = self.batch_norm(graph_attn_bias_2d)
+            # graph_attn_bias_2d = self.batch_norm(graph_attn_bias_2d)
             n_node = graph_attn_bias_2d.size(-1)
             graph_attn_bias_2d = graph_attn_bias_2d.reshape(-1, n_node, n_node) 
             graph_attn_bias_2d_copy = graph_attn_bias_2d.clone()
+            # graph_attn_bias_2d_copy[graph_attn_bias_2d_copy == float("-inf")] = 0
 
 
             # 2d expert forward
@@ -427,17 +429,17 @@ class UniMolModel(BaseUnicoreModel):
             bsz, num_atoms, dim = x_3d.size()
             bsz, num_atoms,_, n_heads = encoder_pair_rep_3d.size()
            
-            attn_bias = graph_attn_bias_2d_copy
             (
                 decoder_output_3dto2d,  # torch.Size([4, 19, 512])
                 decoder_attn_bias_3dto2d,  # torch.Size([4, 19, 19, 64])
                 delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_3dto2d,
                 delta_encoder_pair_rep_norm_3dto2d,
-            ) = self.decoder_3dto2d(x_2d, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=attn_bias, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.decoder_3dto2d(x_2d, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
             # decoder_output_3dto2d[decoder_output_3dto2d == float("-inf")] = 0
             decoder_attn_bias_3dto2d[decoder_attn_bias_3dto2d == float("-inf")] = 0
+            graph_attn_bias_2d_copy[graph_attn_bias_2d_copy == float("-inf")] = 0
             # decoder_attn_bias_3dto2d = torch.where(decoder_attn_bias_3dto2d < -1e8, torch.tensor(0.0), decoder_attn_bias_3dto2d)
            
             decoder_attn_bias_3dto2d = decoder_attn_bias_3dto2d.permute(0, 3, 1, 2)
@@ -449,17 +451,17 @@ class UniMolModel(BaseUnicoreModel):
             bsz, num_atoms, dim = x_2d.size()
             bsz, num_atoms,_, n_heads = encoder_pair_rep_2d.size()
             
-            attn_bias = graph_attn_bias_3d_copy
             (
                 decoder_output_2dto3d,  # torch.Size([4, 19, 512])
                 decoder_attn_bias_2dto3d,  # torch.Size([4, 19, 19, 64])
                 delta_encoder_pair_rep_2dto3d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_2dto3d,
                 delta_encoder_pair_rep_norm_2dto3d,
-            ) = self.decoder_2dto3d(x_3d, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=attn_bias, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.decoder_2dto3d(x_3d, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
-            # decoder_output_2dto3d[decoder_output_2dto3d == float("-inf")] = 0
+ 
             decoder_attn_bias_2dto3d[decoder_attn_bias_2dto3d == float("-inf")] = 0
+            graph_attn_bias_3d_copy[graph_attn_bias_3d_copy == float("-inf")] = 0
             # decoder_attn_bias_2dto3d = torch.where(decoder_attn_bias_2dto3d < -1e8, torch.tensor(0.0), decoder_attn_bias_2dto3d
     
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
@@ -468,7 +470,7 @@ class UniMolModel(BaseUnicoreModel):
             #  2d->3d decoder end
 
 
-            attn_bias = decoder_attn_bias_2dto3d + decoder_attn_bias_2dto3d
+            attn_bias = decoder_attn_bias_3dto2d + decoder_attn_bias_2dto3d
             mol_rep = decoder_output_2dto3d + decoder_output_3dto2d
             x_norm = x_norm_2d + x_norm_3d
             x_norm_decoder = x_norm_2dto3d + x_norm_3dto2d
@@ -482,14 +484,13 @@ class UniMolModel(BaseUnicoreModel):
             bsz, num_atoms, dim = x_3d.size()
             bsz, num_atoms,_, n_heads = encoder_pair_rep_3d.size()
            
-            attn_bias = graph_attn_bias_2d_copy
             (
                 decoder_output_3dto2d,  # torch.Size([4, 19, 512])
                 decoder_attn_bias_3dto2d,  # torch.Size([4, 19, 19, 64])
                 delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_3dto2d,
                 delta_encoder_pair_rep_norm_3dto2d,
-            ) = self.decoder_3dto2d(x_2d, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=attn_bias, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.decoder_3dto2d(x_2d, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
             # decoder_output_3dto2d[decoder_output_3dto2d == float("-inf")] = 0
             decoder_attn_bias_3dto2d[decoder_attn_bias_3dto2d == float("-inf")] = 0

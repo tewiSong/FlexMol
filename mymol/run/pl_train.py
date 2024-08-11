@@ -6,7 +6,7 @@ import os
 import os.path as osp
 import sys
 sys.path.append('home/stw/plMyMol')
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import yaml
 import datetime
 import random

@@ -17,6 +17,13 @@ class SmoothMSELoss(nn.Module):
         diff = input - target
         return torch.mean(diff ** 2 + self.epsilon)
     
+def stable_mse_loss(x, x_hat):
+    # 计算均方误差
+    loss = F.mse_loss(x, x_hat)
+    # 对 inf 和 NaN 进行处理
+    loss = torch.where(torch.isfinite(loss), loss, torch.tensor(0.0, device=loss.device))
+    return loss
+    
 # @register_loss("unimol")
 class UniMolLoss(nn.Module):
     def __init__(self, dictionary, seed, args):
@@ -117,8 +124,12 @@ class UniMolLoss(nn.Module):
             logging_output["cs_loss"] = loss_cs.data
 
         if self.args.rec_loss > 0:
-            loss_rec_mol = self.criterion(encoder_rep_2d, decoder_mol_rep_3dto2d) + self.criterion(encoder_rep_3d, decoder_mol_rep_2dto3d)
-            loss_rec_pair = self.criterion(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + self.criterion(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
+            # loss_rec_mol = self.criterion(encoder_rep_2d, decoder_mol_rep_3dto2d) + self.criterion(encoder_rep_3d, decoder_mol_rep_2dto3d)
+            # loss_rec_pair = self.criterion(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + self.criterion(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
+            
+            loss_rec_mol = stable_mse_loss(encoder_rep_2d, decoder_mol_rep_3dto2d) + stable_mse_loss(encoder_rep_3d, decoder_mol_rep_2dto3d)
+            loss_rec_pair = stable_mse_loss(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + stable_mse_loss(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
+            
             loss_rec =  loss_rec_mol + loss_rec_pair
             loss = loss + self.args.rec_loss * loss_rec
 
