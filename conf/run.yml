@@ -20,7 +20,7 @@ pretrain_args:
   noise: 1.0
   batch_size: 64
   eval_batch_size: 64
-  encoder_pair_ffn_embed_dim: 256
+  encoder_pair_ffn_embed_dim: 128
   lr: 0.00005
   power: 1.0
   do_train: True
@@ -44,7 +44,7 @@ pretrain_args:
   only_polar: 0
   device: cuda
 finetune_args:
-  model_path: tb_logs/pcqm/version_63/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/pcqm/version_66/checkpoints/best-checkpoint.ckpt
   do_train: True
   do_validate: True
   do_test: True
@@ -53,11 +53,11 @@ finetune_args:
   init_checkpoint:
   encoder_layers: 7
   decoder_layers: 7
-  task_name: qm9dft
-  num_classes: 3
+  task_name: qm8dft
+  num_classes: 12
   conf_size: 11
-  batch_size: 128
-  eval_batch_size: 128
+  batch_size: 32
+  eval_batch_size: 32
   learning_rate: 0.0001
   power: 1.0
   save_steps: 10000
