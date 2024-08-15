@@ -255,24 +255,26 @@ class UniMolModel(BaseUnicoreModel):
         self.encoder_3d.state_dict().update(matched_state_dict)
         self.encoder_3d.load_state_dict(self.encoder_3d.state_dict())
         
-        for i, layer in enumerate(self.shared_self_attn.layers):
-            layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
-            layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
-            layer.self_attn.out_proj.weight = self.encoder_3d.layers.i.self_attn.out_proj.weight
-            layer.self_attn.out_proj.bias = self.encoder_3d.layers.i.self_attn.out_proj.bias
-
-
-        # for i, layer in enumerate(self.encoder_2d.layers):
+        # for i, layer in enumerate(self.shared_self_attn.layers):
         #     layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
         #     layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
         #     layer.self_attn.out_proj.weight = self.encoder_3d.layers.i.self_attn.out_proj.weight
         #     layer.self_attn.out_proj.bias = self.encoder_3d.layers.i.self_attn.out_proj.bias
 
+
+        for i, layer in enumerate(self.encoder_2d.layers):
+            layer.self_attn.in_proj.weight = self.encoder_3d.layers[i].self_attn.in_proj.weight
+            layer.self_attn.in_proj.bias = self.encoder_3d.layers[i].self_attn.in_proj.bias
+            layer.self_attn.out_proj.weight = self.encoder_3d.layers[i].self_attn.out_proj.weight
+            layer.self_attn.out_proj.bias = self.encoder_3d.layers[i].self_attn.out_proj.bias
+
         # for i, layer in enumerate(self.decoder_2dto3d.layers):
-        #     layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers.i.self_attn.in_proj.weight
-        #     layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers.i.self_attn.in_proj.bias
-        #     layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers.i.self_attn.out_proj.weight
-        #     layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers.i.self_attn.out_proj.bias
+        #     layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers[i].self_attn.in_proj.weight
+        #     layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers[i].self_attn.in_proj.bias
+        #     layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers[i].self_attn.out_proj.weight
+        #     layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers[i].self_attn.out_proj.bias
+
+        # self.encoder_2d.layers.self_attn = self.encoder_3d.layers.self_attn
 
 
         self.decoder_proj_3dto2d = nn.Linear(
