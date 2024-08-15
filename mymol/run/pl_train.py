@@ -69,18 +69,7 @@ def main():
     pl.seed_everything(seed)
 
     cfg = Cfg("run.yml")
-    cfg.pretrain_args.seed = seed
-
-    # current_time = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    # cfg.pretrain_args.save_path = f'tensorboard/{current_time}/{cfg.pretrain_args.dataset_name}'
-    # cfg.pretrain_args.log_path = f'log/{current_time}/{cfg.pretrain_args.dataset_name}'
-
-    # if not osp.isdir(cfg.pretrain_args.save_path):
-    #     os.makedirs(cfg.pretrain_args.save_path)
-    # if not osp.isdir(cfg.pretrain_args.log_path):
-    #     os.makedirs(cfg.pretrain_args.log_path)
-
-    
+    cfg.pretrain_args.seed = seed 
 
     hparam_dict = {}
     for group, hparam in cfg.__dict__.items():

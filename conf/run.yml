@@ -7,6 +7,8 @@ pretrain_args:
   mode: train
   train_with_2d: True
   train_with_3d: True
+  init_2d_expert_path: tb_logs/pcqm/version_71/checkpoints/best-checkpoint.ckpt
+  init_3d_expert_path: tb_logs/pcqm/version_68/checkpoints/best-checkpoint.ckpt
   multi_hop_max_dist: 100
   classification_head_name: 
   masked_token_loss: 2
