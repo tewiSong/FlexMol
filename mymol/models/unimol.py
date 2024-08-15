@@ -240,11 +240,33 @@ class UniMolModel(BaseUnicoreModel):
             no_final_head_layer_norm=args.delta_pair_repr_norm_loss < 0,
             shared_attention_layer = self.shared_self_attn_decoder
         )
-        # self.decoder_proj_3dto2d = nn.Linear(
-        #     args.encoder_embed_dim, self.max_len)   
-        
-        # self.decoder_proj_2dto3d = nn.Linear(
-        #     args.encoder_embed_dim, self.max_len)   
+
+        # 
+        # 
+        # self.encoder_2d.load_state_dict(torch.load(args.init_2d_expert_path))
+        # self.encoder_3d.load_state_dict(torch.load(args.init_3d_expert_path)) 
+        state_dict_2d_expert = torch.load(args.init_2d_expert_path)
+        matched_state_dict= {k: v for k, v in state_dict_2d_expert.items() if k in self.encoder_2d.state_dict() and v.size() == self.encoder_2d.state_dict()[k].size()}
+        self.encoder_2d.state_dict().update(matched_state_dict)
+        self.encoder_2d.load_state_dict(self.encoder_2d.state_dict())
+
+        state_dict_3d_expert = torch.load(args.init_3d_expert_path)
+        matched_state_dict= {k: v for k, v in state_dict_3d_expert.items() if k in self.encoder_3d.state_dict() and v.size() == self.encoder_3d.state_dict()[k].size()}
+        self.encoder_3d.state_dict().update(matched_state_dict)
+        self.encoder_3d.load_state_dict(self.encoder_3d.state_dict())
+        # self.encoder_2d.encoder.self_attention = self.transformer1.encoder.self_attention
+        # for i, layer in enumerate(self.encoder_2d.layers):
+        #     layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
+        #     layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
+        #     layer.self_attn.out_proj.weight = self.encoder_3d.layers.i.self_attn.out_proj.weight
+        #     layer.self_attn.out_proj.bias = self.encoder_3d.layers.i.self_attn.out_proj.bias
+
+        # for i, layer in enumerate(self.decoder_2dto3d.layers):
+        #     layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers.i.self_attn.in_proj.weight
+        #     layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers.i.self_attn.in_proj.bias
+        #     layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers.i.self_attn.out_proj.weight
+        #     layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers.i.self_attn.out_proj.bias
+
 
         self.decoder_proj_3dto2d = nn.Linear(
             args.encoder_embed_dim, args.encoder_embed_dim)   
