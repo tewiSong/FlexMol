@@ -254,7 +254,14 @@ class UniMolModel(BaseUnicoreModel):
         matched_state_dict= {k: v for k, v in state_dict_3d_expert.items() if k in self.encoder_3d.state_dict() and v.size() == self.encoder_3d.state_dict()[k].size()}
         self.encoder_3d.state_dict().update(matched_state_dict)
         self.encoder_3d.load_state_dict(self.encoder_3d.state_dict())
-        # self.encoder_2d.encoder.self_attention = self.transformer1.encoder.self_attention
+        
+        for i, layer in enumerate(self.shared_self_attn.layers):
+            layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
+            layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
+            layer.self_attn.out_proj.weight = self.encoder_3d.layers.i.self_attn.out_proj.weight
+            layer.self_attn.out_proj.bias = self.encoder_3d.layers.i.self_attn.out_proj.bias
+
+
         # for i, layer in enumerate(self.encoder_2d.layers):
         #     layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
         #     layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
