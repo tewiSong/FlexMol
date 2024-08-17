@@ -58,6 +58,8 @@ class MyLightningWOValidModule(pl.LightningModule):
         outputs = self(masked_tokens=masked_tokens, **batch)
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         return loss
 
 

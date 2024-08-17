@@ -132,6 +132,7 @@ class UniMolLoss(nn.Module):
             
             loss_rec =  loss_rec_mol + loss_rec_pair
             loss = loss + self.args.rec_loss * loss_rec
+            logging_output["reconstruction_loss"] = loss_rec.data
 
         if (
             self.args.delta_pair_repr_norm_loss > 0

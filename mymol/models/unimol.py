@@ -245,15 +245,8 @@ class UniMolModel(BaseUnicoreModel):
         # 
         # self.encoder_2d.load_state_dict(torch.load(args.init_2d_expert_path))
         # self.encoder_3d.load_state_dict(torch.load(args.init_3d_expert_path)) 
-        state_dict_2d_expert = torch.load(args.init_2d_expert_path)
-        matched_state_dict= {k: v for k, v in state_dict_2d_expert.items() if k in self.encoder_2d.state_dict() and v.size() == self.encoder_2d.state_dict()[k].size()}
-        self.encoder_2d.state_dict().update(matched_state_dict)
-        self.encoder_2d.load_state_dict(self.encoder_2d.state_dict())
-
-        state_dict_3d_expert = torch.load(args.init_3d_expert_path)
-        matched_state_dict= {k: v for k, v in state_dict_3d_expert.items() if k in self.encoder_3d.state_dict() and v.size() == self.encoder_3d.state_dict()[k].size()}
-        self.encoder_3d.state_dict().update(matched_state_dict)
-        self.encoder_3d.load_state_dict(self.encoder_3d.state_dict())
+        
+        
         
         # for i, layer in enumerate(self.shared_self_attn.layers):
         #     layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
@@ -853,12 +846,9 @@ class GaussianLayer(nn.Module):
 
 @register_model_architecture("unimol", "unimol")
 def base_architecture(args):
-    args.encoder_layers = getattr(args, "encoder_layers", 15)
-    # args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
-    args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 256)
-    # args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 2048)
-    args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 512)
-    # args.encoder_attention_heads = getattr(args, "encoder_attention_heads", 64)
+    args.encoder_layers = getattr(args, "encoder_layers", 8)
+    args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
+    args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 1024)
     args.encoder_attention_heads = getattr(args, "encoder_attention_heads", 32)
     args.dropout = getattr(args, "dropout", 0.1)
     args.emb_dropout = getattr(args, "emb_dropout", 0.1)

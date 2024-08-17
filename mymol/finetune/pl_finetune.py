@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 from mymol.models import UniMolModel
 
 from mymol.finetune import load_dataset
