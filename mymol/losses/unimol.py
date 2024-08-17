@@ -47,7 +47,7 @@ class UniMolLoss(nn.Module):
         #     delta_encoder_pair_rep_norm,
         # ) = model(**sample[input_key], encoder_masked_tokens=masked_tokens)
         (
-            logits_encoder,
+            logits_encoder, # num_atom, len_dict
             encoder_distance,
             encoder_coord,
             x_norm,
@@ -224,16 +224,14 @@ class UniMolLoss(nn.Module):
         return True
 
     def cal_dist_loss(self, sample, dist, masked_tokens, target_key, normalize=False):
-        dist_masked_tokens = masked_tokens
-        masked_distance = dist[dist_masked_tokens, :]
-        masked_distance_target = sample[target_key]["distance_target"][
-            dist_masked_tokens
-        ]
+        dist_masked_tokens = masked_tokens # bsz, num_atom
+        masked_distance = dist[dist_masked_tokens, :]  # dist: bsz, num_atom, num_atom  masked_distance: num_mask, num_atom
+        masked_distance_target = sample[target_key]["distance_target"][dist_masked_tokens]  # num_mask, num_atom
         # padding distance
-        nb_masked_tokens = dist_masked_tokens.sum(dim=-1)
-        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.padding_idx)
-        masked_src_tokens_expanded = torch.repeat_interleave(masked_src_tokens, nb_masked_tokens, dim=0)
-        #
+        nb_masked_tokens = dist_masked_tokens.sum(dim=-1) # [1,2,2,2]] , num_mask=7, bsz=4
+        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.padding_idx) # # bsz, num_atom
+        masked_src_tokens_expanded = torch.repeat_interleave(masked_src_tokens, nb_masked_tokens, dim=0) # num_mask, num_atom
+        # repeat = nb_masked_tokens, different repeat times according to num_mask_per_batch
         if normalize:
             masked_distance_target = (
                 masked_distance_target.float() - self.dist_mean
@@ -264,8 +262,8 @@ class UniMolLoss(nn.Module):
             beta=1.0,
         )
         # masked_stp_loss = F.nll_loss(
-        #     F.log_softmax(logits_encoder, dim=-1, dtype=torch.float32),
-        #     target,
+        #     F.log_softmax(masked_src_tokens_expanded, dim=-1, dtype=torch.float32),
+        #     masked_stp_target[masked_src_tokens_expanded].view(-1),
         #     ignore_index=self.padding_idx,
         #     reduction="mean",
         # )
