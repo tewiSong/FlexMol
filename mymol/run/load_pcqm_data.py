@@ -178,6 +178,9 @@ def collate_with2d_fn(batch, dict, device='cuda'):
     coord_target = [d['target.coord_target'] for d in batch]
     coord_target = pad_sequence(coord_target, batch_first=True, padding_value=dict.pad())
 
+    spatial_pos_target = [d['target.spatial_pos_target'] for d in batch]
+    spatial_pos_target = collate_tokens_2d(spatial_pos_target, pad_idx=0)
+
     smi_name = [d['target.smi_name'] for d in batch]
     # if hasattr(self.dataset, 'collater'):
     #         return self.dataset.collater(samples)
@@ -196,6 +199,7 @@ def collate_with2d_fn(batch, dict, device='cuda'):
             "tokens_target": tokens_target.to(device),
             "distance_target": distance_target.to(device),
             "coord_target": coord_target.to(device),
+            "spatial_pos_target": spatial_pos_target.to(device),
             "smi_name": smi_name,
         }
 
@@ -280,6 +284,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         encoder_adj_feat_dataset = KeyDataset(expand_dataset, "adj_tensor")
         encoder_edge_input_dataset = KeyDataset(expand_dataset, "edge_input")
         encoder_spatial_pos_dataset = KeyDataset(expand_dataset,"spatial_pos")
+        target_spatial_pos = KeyDataset(expand_dataset,"target_spatial_pos")
 
         src_dataset = PrependAndAppend(
             encoder_token_dataset, dictionary.bos(), dictionary.eos()
@@ -309,7 +314,9 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
             "tokens_target": tgt_dataset,
             "distance_target": distance_dataset,
             "coord_target": coord_dataset,
+            "spatial_pos": coord_dataset,
             "smi_name": smi_dataset,
+            'spatial_pos_target': target_spatial_pos,
         }
 
     net_input, target = one_dataset(raw_dataset, seed, seed)
@@ -334,7 +341,7 @@ if __name__ == "__main__":
     lmdb_data = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=2048, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_with2d_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=4, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_with2d_fn(batch, dictionary, device))
     # dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0)
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         abc = 1

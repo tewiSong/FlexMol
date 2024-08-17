@@ -14,6 +14,7 @@ pretrain_args:
   masked_token_loss: 2
   masked_coord_loss: 5
   masked_dist_loss: 10
+  masked_stp_loss: 2
   x_norm_loss: 0.1
   delta_pair_repr_norm_loss: 0.1
   mask_prob: 0.15

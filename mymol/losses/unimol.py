@@ -18,7 +18,6 @@ class SmoothMSELoss(nn.Module):
         return torch.mean(diff ** 2 + self.epsilon)
     
 def stable_mse_loss(x, x_hat):
-    # 计算均方误差
     loss = F.mse_loss(x, x_hat)
     # 对 inf 和 NaN 进行处理
     loss = torch.where(torch.isfinite(loss), loss, torch.tensor(0.0, device=loss.device))
@@ -62,6 +61,7 @@ class UniMolLoss(nn.Module):
             graph_attn_bias_3d,
             decoder_attn_bias_2dto3d,
             decoder_attn_bias_3dto2d,
+            encoder_stp,
         ) = loss_input
         target = sample[target_key]["tokens_target"]
         if masked_tokens is not None:
@@ -99,6 +99,8 @@ class UniMolLoss(nn.Module):
             # restore the scale of loss for displaying
             logging_output["masked_coord_loss"] = masked_coord_loss.data
 
+        
+
         if encoder_distance is not None:
             dist_masked_tokens = masked_tokens
             masked_dist_loss = self.cal_dist_loss(
@@ -133,6 +135,14 @@ class UniMolLoss(nn.Module):
             loss_rec =  loss_rec_mol + loss_rec_pair
             loss = loss + self.args.rec_loss * loss_rec
             logging_output["reconstruction_loss"] = loss_rec.data
+
+        if encoder_stp is not None:
+            stp_masked_tokens = masked_tokens
+            masked_stp_loss = self.cal_stp_loss(
+                sample, encoder_stp, stp_masked_tokens, target_key
+            )
+            loss = loss + masked_stp_loss * self.args.masked_stp_loss
+            logging_output["masked_stp_loss"] = masked_stp_loss.data
 
         if (
             self.args.delta_pair_repr_norm_loss > 0
@@ -235,5 +245,30 @@ class UniMolLoss(nn.Module):
             beta=1.0,
         )
         return masked_dist_loss
+    
+    def cal_stp_loss(self, sample, dist, masked_tokens, target_key):
+        stp_masked_tokens = masked_tokens
+        masked_stp = dist[stp_masked_tokens, :]
+        masked_stp_target = sample[target_key]["spatial_pos_target"][
+            stp_masked_tokens
+        ]
+        # padding distance
+        nb_masked_tokens = stp_masked_tokens.sum(dim=-1)
+        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.padding_idx)
+        masked_src_tokens_expanded = torch.repeat_interleave(masked_src_tokens, nb_masked_tokens, dim=0)
+        
+        masked_stp_loss = F.smooth_l1_loss(
+            masked_stp[masked_src_tokens_expanded].view(-1).float(),
+            masked_stp_target[masked_src_tokens_expanded].view(-1),
+            reduction="mean",
+            beta=1.0,
+        )
+        # masked_stp_loss = F.nll_loss(
+        #     F.log_softmax(logits_encoder, dim=-1, dtype=torch.float32),
+        #     target,
+        #     ignore_index=self.padding_idx,
+        #     reduction="mean",
+        # )
+        return masked_stp_loss
 
 

@@ -315,6 +315,10 @@ class UniMolModel(BaseUnicoreModel):
             self.dist_head = DistanceHead(
                 args.encoder_attention_heads, args.activation_fn
             )
+        if args.masked_stp_loss > 0:
+            self.stp_head = STPHead(
+                args.encoder_attention_heads, args.activation_fn
+            )
         self.classification_heads = nn.ModuleDict()
         if args.task_name is not None:
             self.register_classification_head(name=args.task_name, num_classes=args.num_classes)
@@ -407,23 +411,20 @@ class UniMolModel(BaseUnicoreModel):
                 edge_input = (edge_input.sum(-2) /
                                 (spatial_pos_.float().unsqueeze(-1)))  # torch.Size([4, 18, 18, 128])
                 edge_input = self.spd_proj(edge_input) # # 4,19,19, 64
-                edge_input = edge_input.permute(0, 3, 1, 2)  # 4,64,19,19
-                # edge_input = edge_input.reshape(-1, n_node, n_node) 
-                
+                edge_input = edge_input.permute(0, 3, 1, 2)  # 4,64,19,19    
                 return edge_input
 
-            def get_2d_adj_features(edge_input):
-                n_node = edge_input.size(1)
-                edge_input = self.edge_encoder(edge_input)  # torch.Size([4, 19, 19, 3, 128])
-                edge_input_result = self.adj_feature_proj(edge_input) # [4, 19, 19, 3, 64]
-                edge_input = edge_input_result.mean(-2)
-                edge_input = edge_input.permute(0, 3, 1, 2)
-                # edge_input = edge_input.reshape(-1, n_node, n_node) 
-            
-                return edge_input
+            # def get_2d_adj_features(edge_input):
+            #     n_node = edge_input.size(1)
+            #     edge_input = self.edge_encoder(edge_input)  # torch.Size([4, 19, 19, 3, 128])
+            #     edge_input_result = self.adj_feature_proj(edge_input) # [4, 19, 19, 3, 64]
+            #     edge_input = edge_input_result.mean(-2)
+            #     edge_input = edge_input.permute(0, 3, 1, 2)
+            #     # edge_input = edge_input.reshape(-1, n_node, n_node) 
+            #     return edge_input
 
-            graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
-            # graph_attn_bias_2d = self.batch_norm(graph_attn_bias_2d)
+            # graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
+            graph_attn_bias_2d = get_2d_features(src_edge_input)
             n_node = graph_attn_bias_2d.size(-1)
             graph_attn_bias_2d = graph_attn_bias_2d.reshape(-1, n_node, n_node) 
             graph_attn_bias_2d_copy = graph_attn_bias_2d.clone()
@@ -617,6 +618,9 @@ class UniMolModel(BaseUnicoreModel):
             if self.args.masked_dist_loss > 0:
                 encoder_distance = self.dist_head(encoder_pair_rep_mm)
 
+            if self.args.masked_stp_loss > 0:
+                encoder_stp = self.stp_head(encoder_pair_rep_mm)
+
            
 
 
@@ -643,7 +647,7 @@ class UniMolModel(BaseUnicoreModel):
                     graph_attn_bias_3d_copy,
                     decoder_attn_bias_2dto3d,
                     decoder_attn_bias_3dto2d,
-                    
+                    encoder_stp,
                     # stw
                 )
             elif self.args.train_with_3d:
@@ -792,6 +796,28 @@ class NonLinearHead(nn.Module):
 
 
 class DistanceHead(nn.Module):
+    def __init__(
+        self,
+        heads,
+        activation_fn,
+    ):
+        super().__init__()
+        self.dense = nn.Linear(heads, heads)
+        self.layer_norm = nn.LayerNorm(heads)
+        self.out_proj = nn.Linear(heads, 1)
+        self.activation_fn = utils.get_activation_fn(activation_fn)
+
+    def forward(self, x):
+        bsz, seq_len, seq_len, _ = x.size()
+        # x[x == float('-inf')] = 0
+        x = self.dense(x)
+        x = self.activation_fn(x)
+        x = self.layer_norm(x)
+        x = self.out_proj(x).view(bsz, seq_len, seq_len)
+        x = (x + x.transpose(-1, -2)) * 0.5
+        return x
+    
+class STPHead(nn.Module):
     def __init__(
         self,
         heads,

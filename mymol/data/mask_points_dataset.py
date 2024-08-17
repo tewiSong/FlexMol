@@ -119,6 +119,7 @@ class MaskPointsDataset(BaseWrapperDataset):
             mask_idc = np.random.choice(sz, num_mask, replace=False) # array([0, 7])
             mask = np.full(sz, False) # array([False, False, False, False, False, False, False, False, False, False, False, False, False, False, False])
             mask[mask_idc] = True # array([ True, False, False, False, False, False, False,  True, False, False, False, False, False, False, False])
+            
             ret["targets"] = np.full(len(mask), self.pad_idx)
             ret["targets"][mask] = item[mask]
             ret["targets"] = torch.from_numpy(ret["targets"]).long()
@@ -150,18 +151,6 @@ class MaskPointsDataset(BaseWrapperDataset):
             if unmask is not None:
                 mask = mask ^ unmask
 
-            # stw: add 2d
-            # mask_idx = np.where(mask)[0]
-            # mask_et = np.isin(self.edge_index[index][0], list(mask_idx)) | np.isin(self.edge_index[index][1], list(mask_idx))
-            # new_edge_index = self.edge_index[index][:, ~mask_et]
-            # valid_mask = ~mask[self.edge_index[index]]
-            # valid_edges = np.all(valid_mask, axis=0)
-            # new_edge_index = self.edge_index[index][:, valid_edges]
-            # new_edge_feat = self.edge_feat[index][valid_edges, :]
-
-            # new_mask = ~mask
-            # new_adj_tensor = self.adj_tensor[index][new_mask][:, new_mask]
-            # new_edge_input = self.edge_input[index][new_mask][:, new_mask]
 
             n_atom = self.adj_tensor[index].size(0)
             # mask_tensor = np.ones((n_atom, n_atom), dtype=bool)
@@ -202,7 +191,9 @@ class MaskPointsDataset(BaseWrapperDataset):
 
             padded_spatial_pos = torch.zeros(n_atom+2, n_atom+2)
             padded_spatial_pos[1:-1, 1:-1] = updated_spatial_pos
-  
+
+            target_spatial_pos = torch.zeros(n_atom+2, n_atom+2)
+            target_spatial_pos[1:-1, 1:-1] = self.spatial_pos[index]
             #
 
             new_item = np.copy(item)
@@ -227,6 +218,7 @@ class MaskPointsDataset(BaseWrapperDataset):
             ret['adj_tensor'] = padded_adj_tensor.long()
             ret['edge_input'] = padded_edge_input.long()
             ret['spatial_pos'] = padded_spatial_pos.long()
+            ret['target_spatial_pos'] = target_spatial_pos.long()
             return ret
 
 
