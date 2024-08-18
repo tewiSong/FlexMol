@@ -4,8 +4,6 @@ from torch.optim import Adam
 import logging
 import os
 import os.path as osp
-import sys
-sys.path.append('home/stw/plMyMol')
 os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import yaml
 import datetime
@@ -25,8 +23,8 @@ from pytorch_lightning.callbacks import LearningRateMonitor
 
 
 
-import multiprocessing as mp
-mp.set_start_method("fork")
+# import multiprocessing as mp
+# mp.set_start_method("fork")
 # mp.set_start_method("spawn")
 
 
