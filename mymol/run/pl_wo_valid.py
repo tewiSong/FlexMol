@@ -50,6 +50,7 @@ class MyLightningWOValidModule(pl.LightningModule):
         self.num_workers = args.num_workers
 
     def forward(self, masked_tokens, **x):
+        print(masked_tokens)
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
 
     def training_step(self, batch, batch_idx):

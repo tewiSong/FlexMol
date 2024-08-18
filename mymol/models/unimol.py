@@ -336,7 +336,7 @@ class UniMolModel(BaseUnicoreModel):
         src_coord,
         src_edge_type,
         # stw: add 2d
-        src_adj_feat=None,
+        # src_adj_feat=None,
         src_edge_input=None,
         src_spatial_pos=None,
         #

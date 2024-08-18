@@ -154,11 +154,11 @@ def collate_with2d_fn(batch, dict, device='cuda'):
     src_coord = [d['net_input.src_coord'] for d in batch]
     src_coord = pad_sequence(src_coord, batch_first=True, padding_value=0)
     
-    max_num_atoms = max(item['net_input.src_adj_feat'].shape[0] for item in batch)  
+    max_num_atoms = max(item['net_input.src_edge_input'].shape[0] for item in batch)  
     max_dist = max(d['net_input.src_edge_input'].size(-2) for d in batch)
     src_edge_input = torch.cat([pad_3d_unsqueeze(
         d['net_input.src_edge_input'], max_num_atoms, max_num_atoms, max_dist) for d in batch])
-    src_adj_feat = collate_adj_tensor(batch, max_num_atoms)
+    # src_adj_feat = collate_adj_tensor(batch, max_num_atoms)
 
     src_spatial_pos = [d['net_input.src_spatial_pos'] for d in batch]
     src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
@@ -192,7 +192,7 @@ def collate_with2d_fn(batch, dict, device='cuda'):
             "src_coord": src_coord.to(device),
             "src_distance": src_distance.to(device),
             "src_edge_type": src_edge_type.to(device),
-            "src_adj_feat": src_adj_feat.to(device),
+            # "src_adj_feat": src_adj_feat.to(device),
             "src_edge_input":src_edge_input.to(device),
             "src_spatial_pos":src_spatial_pos.to(device)
         }, {
@@ -248,7 +248,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         # stw: add 2d
         # edge_feat_dataset = KeyDataset(dataset, "edge_feat") # edge_feat_dataset[0].shape=(40,3)
         # edge_index_dataset = KeyDataset(dataset, "edge_index") # edge_index_dataset[0].shape=(2,40)
-        adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
+        # adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
         edge_input_dataset = KeyDataset(dataset, "edge_input")
         spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
         
@@ -260,7 +260,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
             coord_dataset,
             # edge_index_dataset,
             # edge_feat_dataset,
-            adj_tensor_dataset,
+            # adj_tensor_dataset,
             edge_input_dataset,
             spatial_pos_dataset,
             dictionary,
@@ -281,7 +281,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         encoder_token_dataset = KeyDataset(expand_dataset, "atoms")
         encoder_target_dataset = KeyDataset(expand_dataset, "targets")
         encoder_coord_dataset = KeyDataset(expand_dataset, "coordinates")
-        encoder_adj_feat_dataset = KeyDataset(expand_dataset, "adj_tensor")
+        # encoder_adj_feat_dataset = KeyDataset(expand_dataset, "adj_tensor")
         encoder_edge_input_dataset = KeyDataset(expand_dataset, "edge_input")
         encoder_spatial_pos_dataset = KeyDataset(expand_dataset,"spatial_pos")
         target_spatial_pos = KeyDataset(expand_dataset,"target_spatial_pos")
@@ -307,7 +307,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
             "src_coord": encoder_coord_dataset,
             "src_distance": encoder_distance_dataset,
             "src_edge_type": edge_type,
-            'src_adj_feat': encoder_adj_feat_dataset,
+            # 'src_adj_feat': encoder_adj_feat_dataset,
             'src_edge_input': encoder_edge_input_dataset,
             'src_spatial_pos': encoder_spatial_pos_dataset,
         }, {
