@@ -4,7 +4,7 @@ from torch.optim import Adam
 import logging
 import os
 import os.path as osp
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
 import yaml
 import datetime
 import random
@@ -92,15 +92,15 @@ def main():
     my_model = UniMolModel(cfg.pretrain_args, dictionary)
     loss_fn = UniMolLoss(dictionary, cfg.pretrain_args.seed, cfg.pretrain_args)
 
-    state_dict_2d_expert = torch.load(cfg.pretrain_args.init_2d_expert_path)
-    matched_state_dict= {k: v for k, v in state_dict_2d_expert.items() if k in my_model.encoder_2d.state_dict() and v.size() == my_model.encoder_2d.state_dict()[k].size()}
-    my_model.encoder_2d.state_dict().update(matched_state_dict)
-    my_model.encoder_2d.load_state_dict(my_model.encoder_2d.state_dict())
+    # state_dict_2d_expert = torch.load(cfg.pretrain_args.init_2d_expert_path)
+    # matched_state_dict= {k: v for k, v in state_dict_2d_expert.items() if k in my_model.encoder_2d.state_dict() and v.size() == my_model.encoder_2d.state_dict()[k].size()}
+    # my_model.encoder_2d.state_dict().update(matched_state_dict)
+    # my_model.encoder_2d.load_state_dict(my_model.encoder_2d.state_dict())
 
-    state_dict_3d_expert = torch.load(cfg.pretrain_args.init_3d_expert_path)
-    matched_state_dict= {k: v for k, v in state_dict_3d_expert.items() if k in my_model.encoder_3d.state_dict() and v.size() == my_model.encoder_3d.state_dict()[k].size()}
-    my_model.encoder_3d.state_dict().update(matched_state_dict)
-    my_model.encoder_3d.load_state_dict(my_model.encoder_3d.state_dict())
+    # state_dict_3d_expert = torch.load(cfg.pretrain_args.init_3d_expert_path)
+    # matched_state_dict= {k: v for k, v in state_dict_3d_expert.items() if k in my_model.encoder_3d.state_dict() and v.size() == my_model.encoder_3d.state_dict()[k].size()}
+    # my_model.encoder_3d.state_dict().update(matched_state_dict)
+    # my_model.encoder_3d.load_state_dict(my_model.encoder_3d.state_dict())
 
     if cfg.pretrain_args.dataset_name == 'unimol':
         lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)

@@ -50,12 +50,14 @@ class MyLightningWOValidModule(pl.LightningModule):
         self.num_workers = args.num_workers
 
     def forward(self, masked_tokens, **x):
-        print(masked_tokens)
+        
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
 
     def training_step(self, batch, batch_idx):
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         # outputs = self(**batch, masked_tokens)
+        if masked_tokens is None:
+            print(batch['target']["tokens_target"])
         outputs = self(masked_tokens=masked_tokens, **batch)
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)

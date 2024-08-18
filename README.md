@@ -1,4 +1,6 @@
 branch: decoder 2d 3d seperate + cs learning + mlp as decoder + reconstruction loss
+
+when batchsize=4 there will be a bug:  mask token is None
 ===================================================================
 
 [[Paper](https://openreview.net/forum?id=6K2RM6wVqKu)], [[Uni-Mol Docking Colab](https://colab.research.google.com/github/deepmodeling/Uni-Mol/blob/main/unimol/notebooks/unimol_binding_pose_demo.ipynb)]
