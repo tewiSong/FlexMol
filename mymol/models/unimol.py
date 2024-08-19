@@ -888,6 +888,7 @@ def base_architecture(args):
     args.masked_token_loss = getattr(args, "masked_token_loss", -1.0)
     args.masked_coord_loss = getattr(args, "masked_coord_loss", -1.0)
     args.masked_dist_loss = getattr(args, "masked_dist_loss", -1.0)
+    args.masked_stp_loss = getattr(args, "masked_stp_loss", -1.0)
     args.x_norm_loss = getattr(args, "x_norm_loss", -1.0)
     args.delta_pair_repr_norm_loss = getattr(args, "delta_pair_repr_norm_loss", -1.0)
 

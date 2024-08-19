@@ -53,8 +53,8 @@ finetune_args:
   train_with_2d: False
   train_with_3d: True
   init_checkpoint:
-  encoder_layers: 7
-  decoder_layers: 7
+  encoder_layers: 8
+  decoder_layers: 8
   power: 1.0
   save_steps: 10000
   warm_up_steps: 30000
@@ -67,14 +67,14 @@ finetune_args:
   mode: train
   device: cuda
   max_atoms: 256
-  model_path: tb_logs/pcqm/version_75/checkpoints/best-checkpoint.ckpt
-  task_name: bbbp
-  num_classes: 2
+  model_path: tb_logs/pcqm/version_76/checkpoints/best-checkpoint.ckpt
+  task_name: qm8dft
+  num_classes: 12
   conf_size: 11
-  batch_size: 128
-  eval_batch_size: 128
-  learning_rate: 0.0002
-  val_check_interval: 5
+  batch_size: 32
+  eval_batch_size: 32
+  learning_rate: 0.0001
+  val_check_interval: 200
   epoch: 40
   dropout: 0.0
   
