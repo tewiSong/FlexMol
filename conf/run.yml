@@ -32,10 +32,10 @@ pretrain_args:
   warm_up_steps: 200000
   cooldown_rate: 1.4
   temperature: 0.6
-  cs_loss: 2.5
+  cs_loss: 0
   rec_loss: 1.5
-  encoder_layers: 7
-  decoder_layers: 7
+  encoder_layers: 8
+  decoder_layers: 8
   max_steps: 100000000
   epoch: 26
   dropout: 0.1
@@ -67,14 +67,14 @@ finetune_args:
   mode: train
   device: cuda
   max_atoms: 256
-  model_path: tb_logs/pcqm/version_79/checkpoints/best-checkpoint.ckpt
-  task_name: bace
+  model_path: tb_logs/pcqm/version_100/checkpoints/best-checkpoint.ckpt
+  task_name: bbbp
   num_classes: 2
   conf_size: 11
-  batch_size: 64
-  eval_batch_size: 64
-  learning_rate: 0.0001
-  val_check_interval: 8
-  epoch: 60
-  dropout: 0.1
+  batch_size: 128
+  eval_batch_size: 128
+  learning_rate: 0.0002
+  val_check_interval: 5
+  epoch: 40
+  dropout: 0.0
   

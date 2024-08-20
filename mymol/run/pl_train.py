@@ -4,7 +4,7 @@ from torch.optim import Adam
 import logging
 import os
 import os.path as osp
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
 import yaml
 import datetime
 import random
