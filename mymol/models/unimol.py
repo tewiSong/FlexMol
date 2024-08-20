@@ -874,8 +874,8 @@ class GaussianLayer(nn.Module):
 def base_architecture(args):
     args.encoder_layers = getattr(args, "encoder_layers", 8)
     args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
-    args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 1024)
-    args.encoder_attention_heads = getattr(args, "encoder_attention_heads", 32)
+    args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 2048)
+    args.encoder_attention_heads = getattr(args, "encoder_attention_heads", 64)
     args.dropout = getattr(args, "dropout", 0.1)
     args.emb_dropout = getattr(args, "emb_dropout", 0.1)
     args.attention_dropout = getattr(args, "attention_dropout", 0.1)

@@ -67,14 +67,14 @@ finetune_args:
   mode: train
   device: cuda
   max_atoms: 256
-  model_path: tb_logs/pcqm/version_76/checkpoints/best-checkpoint.ckpt
-  task_name: qm8dft
-  num_classes: 12
+  model_path: tb_logs/pcqm/version_79/checkpoints/best-checkpoint.ckpt
+  task_name: bace
+  num_classes: 2
   conf_size: 11
-  batch_size: 32
-  eval_batch_size: 32
+  batch_size: 64
+  eval_batch_size: 64
   learning_rate: 0.0001
-  val_check_interval: 200
-  epoch: 40
-  dropout: 0.0
+  val_check_interval: 8
+  epoch: 60
+  dropout: 0.1
   

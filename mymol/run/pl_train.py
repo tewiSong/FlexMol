@@ -4,7 +4,7 @@ from torch.optim import Adam
 import logging
 import os
 import os.path as osp
-os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import yaml
 import datetime
 import random
@@ -183,7 +183,9 @@ def main():
                 accelerator=cfg.pretrain_args.device,
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,
-                strategy="ddp"
+                strategy="ddp",
+                gpus=2,
+                num_nodes=1
             )
 
     
