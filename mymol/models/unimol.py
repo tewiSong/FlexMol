@@ -537,7 +537,10 @@ class UniMolModel(BaseUnicoreModel):
             delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_3d
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_3dto2d
 
-
+            encoder_rep = encoder_rep_3d + encoder_rep_2d
+            delta_encoder_pair_rep = delta_encoder_pair_rep_3d + delta_encoder_pair_rep_2d
+            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d
+            
         else:
             # 2d only
              # 2d->3d decoder
@@ -573,19 +576,19 @@ class UniMolModel(BaseUnicoreModel):
 
     
 
-        (
-            encoder_rep_mm,  # torch.Size([4, 19, 512])
-            encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
-            delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
-            x_norm_mm,
-            delta_encoder_pair_rep_norm_mm,
-            _,
-        ) = self.encoder_mm(mol_rep, padding_mask=padding_mask, attn_mask=attn_bias)
+        # (
+        #     encoder_rep_mm,  # torch.Size([4, 19, 512])
+        #     encoder_pair_rep_mm,  # torch.Size([4, 19, 19, 64])
+        #     delta_encoder_pair_rep_mm,  #  # torch.Size([4, 19, 19, 64])
+        #     x_norm_mm,
+        #     delta_encoder_pair_rep_norm_mm,
+        #     _,
+        # ) = self.encoder_mm(mol_rep, padding_mask=padding_mask, attn_mask=attn_bias)
 
-        encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
-        delta_encoder_pair_rep_mm[delta_encoder_pair_rep_mm == float("-inf")] = 0
-        encoder_rep_mm[encoder_rep_mm == float("-inf")] = 0
-        encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
+        # encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
+        # delta_encoder_pair_rep_mm[delta_encoder_pair_rep_mm == float("-inf")] = 0
+        # encoder_rep_mm[encoder_rep_mm == float("-inf")] = 0
+        # encoder_pair_rep_mm[encoder_pair_rep_mm == float("-inf")] = 0
 
 
         # stw end
@@ -597,7 +600,7 @@ class UniMolModel(BaseUnicoreModel):
 
         if not features_only:
             if self.args.masked_token_loss > 0:
-                logits = self.lm_head(encoder_rep_mm, encoder_masked_tokens)
+                logits = self.lm_head(encoder_rep, encoder_masked_tokens)
             if self.args.masked_coord_loss > 0:
                 coords_emb = src_coord
                 if padding_mask is not None:
@@ -607,7 +610,7 @@ class UniMolModel(BaseUnicoreModel):
                 else:
                     atom_num = src_coord.shape[1]
                 delta_pos = coords_emb.unsqueeze(1) - coords_emb.unsqueeze(2)
-                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep_mm)
+                attn_probs = self.pair2coord_proj(delta_encoder_pair_rep)
                 coord_update = delta_pos / atom_num * attn_probs
                 # Mask padding
                 pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
@@ -616,27 +619,27 @@ class UniMolModel(BaseUnicoreModel):
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
             if self.args.masked_dist_loss > 0:
-                encoder_distance = self.dist_head(encoder_pair_rep_mm)
+                encoder_distance = self.dist_head(encoder_pair_rep)
 
             if self.args.masked_stp_loss > 0:
-                encoder_stp = self.stp_head(encoder_pair_rep_mm)
+                encoder_stp = self.stp_head(encoder_pair_rep)
 
            
 
 
 
         if classification_head_name is not None:
-            logits = self.classification_heads[classification_head_name](encoder_rep_mm)
+            logits = self.classification_heads[classification_head_name](encoder_rep)
         if self.args.mode == 'infer':
-            return encoder_rep_mm, encoder_pair_rep
+            return encoder_rep, encoder_pair_rep
         else:
             if self.args.train_with_2d and self.args.train_with_3d:
                 return (
                     logits,
                     encoder_distance,
                     encoder_coord,
-                    x_norm + x_norm_mm + x_norm_decoder,
-                    delta_encoder_pair_rep_norm + delta_encoder_pair_rep_norm_mm + delta_decoder_pair_rep_norm,
+                    x_norm + x_norm_decoder,
+                    delta_encoder_pair_rep_norm + delta_decoder_pair_rep_norm,
                     # stw:
                     x_2d,
                     x_3d,
@@ -655,8 +658,8 @@ class UniMolModel(BaseUnicoreModel):
                     logits,
                     encoder_distance,
                     encoder_coord,
-                    x_norm + x_norm_mm,
-                    delta_encoder_pair_rep_norm + delta_encoder_pair_rep_norm_mm + delta_decoder_pair_rep_norm,
+                    x_norm ,
+                    delta_encoder_pair_rep_norm + delta_decoder_pair_rep_norm,
                     # stw:
                     x_3d,
                     x_3d,
