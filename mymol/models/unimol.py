@@ -504,6 +504,11 @@ class UniMolModel(BaseUnicoreModel):
             delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_2d + delta_encoder_pair_rep_norm_3d
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_2dto3d + delta_encoder_pair_rep_norm_3dto2d
 
+            # rm_mm:
+            encoder_rep = encoder_rep_3d + encoder_rep_2d
+            delta_encoder_pair_rep = delta_encoder_pair_rep_3d + delta_encoder_pair_rep_2d
+            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d
+
         elif self.args.train_with_3d:
              # 3d->2d expert decoder
             bsz, num_atoms, dim = x_3d.size()
@@ -537,9 +542,7 @@ class UniMolModel(BaseUnicoreModel):
             delta_encoder_pair_rep_norm = delta_encoder_pair_rep_norm_3d
             delta_decoder_pair_rep_norm = delta_encoder_pair_rep_norm_3dto2d
 
-            encoder_rep = encoder_rep_3d + encoder_rep_2d
-            delta_encoder_pair_rep = delta_encoder_pair_rep_3d + delta_encoder_pair_rep_2d
-            encoder_pair_rep = encoder_pair_rep_2d + encoder_pair_rep_3d
+            
             
         else:
             # 2d only

@@ -1,16 +1,11 @@
-import torch
 import pytorch_lightning as pl
-from torch.optim import Adam
 import logging
 import os
-import os.path as osp
 os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
 import yaml
-import datetime
 import random
 
-import torch.optim as optim
-from mymol.run import load_dataset, load_pcqm_dataset, collate_fn, Cfg
+from mymol.run import load_dataset, load_pcqm_dataset, Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
 from mymol.run import MyLightningModule

@@ -31,8 +31,8 @@ pretrain_args:
   save_steps: 1000
   warm_up_steps: 200000
   cooldown_rate: 1.4
-  temperature: 0.6
-  cs_loss: 0
+  temperature: 0.5
+  cs_loss: 2.0
   rec_loss: 1.5
   encoder_layers: 8
   decoder_layers: 8

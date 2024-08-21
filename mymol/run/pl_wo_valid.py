@@ -1,9 +1,8 @@
 import pytorch_lightning as pl
 from torch.optim import Adam
-import sys
-sys.path.append('~/plMyMol')
 from torch.utils.data import DataLoader
 from mymol.run import collate_with2d_fn
+import torch
 
 
 import torch.optim.lr_scheduler as lr_scheduler
@@ -48,6 +47,17 @@ class MyLightningWOValidModule(pl.LightningModule):
         # self.cool_down_rate = args.cool_down_rate
         self.epochs = args.epoch
         self.num_workers = args.num_workers
+        self.loss_restruct = args.rec_loss
+        self.loss_cs = args.cs_loss
+        self.power = args.power
+
+        self.num_batches = len(self.train_dataloader())
+        self.max_iters = self.num_batches * self.epochs
+
+    def cosine_weight(self, step, total_steps):
+        # Cosine function from pi to 2pi
+        return 0.5 * (1 + torch.cos(torch.tensor(step / total_steps * torch.pi)))
+
 
     def forward(self, masked_tokens, **x):
         
@@ -59,7 +69,12 @@ class MyLightningWOValidModule(pl.LightningModule):
         if masked_tokens is None:
             print(batch['target']["tokens_target"])
         outputs = self(masked_tokens=masked_tokens, **batch)
-        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
+
+        # 
+
+        weight_loss_rcst = self.cosine_weight(self.global_step, self.max_iters) * self.loss_restruct
+
+        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, self.loss_restruct)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         # self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
@@ -70,9 +85,7 @@ class MyLightningWOValidModule(pl.LightningModule):
 
     def configure_optimizers(self):
         # return Adam(self.parameters(), lr=self.lr)
-        train_loader = self.train_dataloader()
-        num_batches = len(train_loader)
-        max_iters = num_batches * self.epochs
+        
         optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
@@ -82,9 +95,9 @@ class MyLightningWOValidModule(pl.LightningModule):
         # return [optimizer], [scheduler]
         scheduler = PolynomialDecayLR(
             optimizer, 
-            max_iters=max_iters, 
+            max_iters=self.max_iters, 
             end_learning_rate=0.0000001, 
-            power=2.0
+            power=self.power
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
         

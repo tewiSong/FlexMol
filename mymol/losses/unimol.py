@@ -34,7 +34,7 @@ class UniMolLoss(nn.Module):
         self.args = args
         self.criterion = SmoothMSELoss()
 
-    def forward(self, loss_input, sample, masked_tokens, reduce=True):
+    def forward(self, loss_input, sample, masked_tokens, weight_loss_restruct, reduce=True):
         # input_key = "net_input"
         target_key = "target"
         # masked_tokens = sample[target_key]["tokens_target"].ne(self.padding_idx)
@@ -133,7 +133,7 @@ class UniMolLoss(nn.Module):
             loss_rec_pair = stable_mse_loss(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + stable_mse_loss(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
             
             loss_rec =  loss_rec_mol + loss_rec_pair
-            loss = loss + self.args.rec_loss * loss_rec
+            loss = loss + weight_loss_restruct * loss_rec
             logging_output["reconstruction_loss"] = loss_rec.data
 
         if encoder_stp is not None:
