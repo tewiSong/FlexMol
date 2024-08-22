@@ -2,11 +2,11 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
-import logging
+
 import os
 import sys
-sys.path.append('~/plMyMol')
-# os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+sys.path.append("/home/stw/plMyMol")
+os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 
 import numpy as np
 from unicore.data import (
@@ -47,7 +47,8 @@ class DictToObject(object):
 
 class Cfg:
     def __init__(self, file_name):
-        file_path = osp.join('conf', file_name)
+        # file_path = osp.join('conf', file_name)
+        file_path = '/home/stw/plMyMol/conf/run.yml'
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             # self.model_args = DictToObject(conf.get('model_args', {}))
@@ -163,6 +164,13 @@ def collate_with2d_fn(batch, dict, device='cuda'):
     src_spatial_pos = [d['net_input.src_spatial_pos'] for d in batch]
     src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
 
+    # 0822
+    src_node_feat = [d['net_input.src_node_feat'] for d in batch]
+    src_node_feat = collate_tokens_2d(src_node_feat, pad_idx=0)
+
+    src_in_degree =[d['net_input.src_in_degree'] for d in batch]
+    src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
+
 
     
     src_distance = [d['net_input.src_distance'] for d in batch]
@@ -214,7 +222,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '../dataset/pcqm4m_2d3d_train.lmdb'
+    split_path = '/home/stw/dataset/tmp.lmdb'
 
     noise_type = 'uniform'
     noise = 1.0
@@ -251,6 +259,8 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         # adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
         edge_input_dataset = KeyDataset(dataset, "edge_input")
         spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
+        node_feat_dataset = KeyDataset(dataset, "x")
+        in_degree_dataset = KeyDataset(dataset, "in_degree")
         
         # token_edge_index_dataset = TokenizeDataset2D(
         #     edge_index_dataset, dictionary, max_seq_len=max_seq_len
@@ -261,6 +271,8 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
             # edge_index_dataset,
             # edge_feat_dataset,
             # adj_tensor_dataset,
+            node_feat_dataset,
+            in_degree_dataset,
             edge_input_dataset,
             spatial_pos_dataset,
             dictionary,
@@ -285,12 +297,20 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         encoder_edge_input_dataset = KeyDataset(expand_dataset, "edge_input")
         encoder_spatial_pos_dataset = KeyDataset(expand_dataset,"spatial_pos")
         target_spatial_pos = KeyDataset(expand_dataset,"target_spatial_pos")
+        encoder_node_feat = KeyDataset(expand_dataset,"x")
+        encoder_in_degree = KeyDataset(expand_dataset,"in_degree")
 
         src_dataset = PrependAndAppend(
             encoder_token_dataset, dictionary.bos(), dictionary.eos()
         )
         tgt_dataset = PrependAndAppend(
             encoder_target_dataset, dictionary.pad(), dictionary.pad()
+        )
+        encoder_node_feat = PrependAndAppend(
+            encoder_node_feat, dictionary.bos(), dictionary.eos()
+        )
+        encoder_in_degree = PrependAndAppend(
+            encoder_in_degree, dictionary.bos(), dictionary.eos()
         )
         encoder_coord_dataset = PrependAndAppend(encoder_coord_dataset, 0.0, 0.0)
         encoder_distance_dataset = DistanceDataset(encoder_coord_dataset)
@@ -310,11 +330,12 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
             # 'src_adj_feat': encoder_adj_feat_dataset,
             'src_edge_input': encoder_edge_input_dataset,
             'src_spatial_pos': encoder_spatial_pos_dataset,
+            'src_node_feat': encoder_node_feat,
+            'src_in_degree': encoder_in_degree,
         }, {
             "tokens_target": tgt_dataset,
             "distance_target": distance_dataset,
             "coord_target": coord_dataset,
-            "spatial_pos": coord_dataset,
             "smi_name": smi_dataset,
             'spatial_pos_target': target_spatial_pos,
         }
@@ -326,7 +347,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     cfg = Cfg("run.yml")
     cfg.pretrain_args.seed = 1

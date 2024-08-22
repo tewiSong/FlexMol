@@ -20,6 +20,8 @@ class MaskPointsDataset(BaseWrapperDataset):
         # edge_index: torch.utils.data.Dataset,
         # edge_feat: torch.utils.data.Dataset,
         # adj_tensor:  torch.utils.data.Dataset,
+        node_feat_dataset: torch.utils.data.Dataset,
+        in_degree_dataset: torch.utils.data.Dataset,
         edge_input: torch.utils.data.Dataset,
         spatial_pos: torch.utils.data.Dataset,
         # 
@@ -59,6 +61,8 @@ class MaskPointsDataset(BaseWrapperDataset):
         # self.edge_index = edge_index
         # self.edge_feat = edge_feat
         # self.adj_tensor = adj_tensor
+        self.node_feat = node_feat_dataset
+        self.in_degree =  in_degree_dataset
         self.edge_input = edge_input
         self.spatial_pos = spatial_pos
         #
@@ -153,10 +157,13 @@ class MaskPointsDataset(BaseWrapperDataset):
 
 
             n_atom = self.edge_input[index].size(0)
-            # mask_tensor = np.ones((n_atom, n_atom), dtype=bool)
-
-            # mask_tensor[~mask, :] = False
-            # mask_tensor[:, ~mask] = False
+            
+            # 0822
+            masked_node_feat = self.node_feat[index].clone()
+            masked_node_feat[mask] = 0
+            masked_in_degree = self.in_degree[index].clone()
+            masked_in_degree[mask] = 0
+       
         
 
             mask_matrix = mask[:, None] & mask[None, :]
@@ -202,10 +209,10 @@ class MaskPointsDataset(BaseWrapperDataset):
                     )
             ret["atoms"] = torch.from_numpy(new_item).long()
             ret["coordinates"] = torch.from_numpy(new_coord).float()
-            # ret["edge_index"] = new_edge_index.long()
-            # ret["edge_feat"] = new_edge_feat.long()
-            # ret['adj_tensor'] = padded_adj_tensor.long()
+            ret['x']= masked_node_feat.long()
+            ret['in_degree'] = masked_in_degree.long()
             ret['edge_input'] = padded_edge_input.long()
             ret['spatial_pos'] = padded_spatial_pos.long()
             ret['target_spatial_pos'] = target_spatial_pos.long()
+            
             return ret
