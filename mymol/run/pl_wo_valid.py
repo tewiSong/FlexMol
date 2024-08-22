@@ -74,10 +74,18 @@ class MyLightningWOValidModule(pl.LightningModule):
 
         weight_loss_rcst = self.cosine_weight(self.global_step, self.max_iters) * self.loss_restruct
 
-        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, self.loss_restruct)
+        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_rcst)
+
+        # freeze 2d part
+        # current_step = self.current_epoch * len(self.train_dataloader()) + batch_idx
+
+        if self.current_epoch >= 8:  
+            for param in self.model.encoder_2d.parameters():
+                param.requires_grad = False
+
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('stp_loss_smooth_l1', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         
         return loss

@@ -15,8 +15,8 @@ pretrain_args:
   masked_coord_loss: 5
   masked_dist_loss: 10
   masked_stp_loss: 2
-  x_norm_loss: 0.1
-  delta_pair_repr_norm_loss: 0.1
+  x_norm_loss: 0.2
+  delta_pair_repr_norm_loss: 0.2
   mask_prob: 0.15
   only_polar: 0
   noise_type: uniform
@@ -67,13 +67,13 @@ finetune_args:
   mode: train
   device: cuda
   max_atoms: 256
-  model_path: tb_logs/pcqm/version_100/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/pcqm/version_110/checkpoints/best-checkpoint.ckpt
   task_name: bbbp
   num_classes: 2
   conf_size: 11
   batch_size: 128
   eval_batch_size: 128
-  learning_rate: 0.0002
+  learning_rate: 0.0003
   val_check_interval: 5
   epoch: 40
   dropout: 0.0

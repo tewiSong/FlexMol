@@ -209,5 +209,3 @@ class MaskPointsDataset(BaseWrapperDataset):
             ret['spatial_pos'] = padded_spatial_pos.long()
             ret['target_spatial_pos'] = target_spatial_pos.long()
             return ret
-
-
