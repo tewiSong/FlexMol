@@ -147,20 +147,18 @@ class UniMolModel(BaseUnicoreModel):
             num_heads=args.encoder_attention_heads,
             num_atoms=args.max_atoms,
             num_in_degree=128,
-            hidden_dim=args.encoder_embed_dim,
-            n_layers=args.encoder_layers,
-            is_3d=args.train_with_3d,
+            hidden_dim=args.encoder_embed_dim
         )
         
-        if not args.train_with_2d:
-            # train with
-            self.embed_tokens_2d = nn.Embedding(
-                self.max_len, args.encoder_embed_dim, self.padding_idx
-        )
-        if not args.train_with_3d:
-            self.embed_tokens_3d = nn.Embedding(
-                self.max_len, args.encoder_embed_dim, self.padding_idx
-            )
+        # if not args.train_with_2d:
+        #     # train with
+        #     self.embed_tokens_2d = nn.Embedding(
+        #         self.max_len, args.encoder_embed_dim, self.padding_idx
+        # )
+        # if not args.train_with_3d:
+        #     self.embed_tokens_3d = nn.Embedding(
+        #         self.max_len, args.encoder_embed_dim, self.padding_idx
+        #     )
         # self.embed_tokens_2d = nn.Embedding(
         #         self.max_len, args.encoder_embed_dim, self.padding_idx
         # )
@@ -390,7 +388,7 @@ class UniMolModel(BaseUnicoreModel):
 
         if self.args.train_with_3d:
 
-            x_3d = self.atom_feature(src_node_feat, src_distance)
+            x_3d = self.atom_feature(src_node_feat, src_distance, '3d')
             
             def get_dist_features(dist, et):
                 n_node = dist.size(-1) # 19
@@ -422,7 +420,7 @@ class UniMolModel(BaseUnicoreModel):
         
         if self.args.train_with_2d:
             # x_2d = self.embed_tokens_2d(src_tokens)
-            x_2d = self.atom_feature(src_node_feat, src_in_degree)
+            x_2d = self.atom_feature(src_node_feat, src_in_degree, '2d')
             def get_2d_features(edge_input):
                 spatial_pos_ = src_spatial_pos.clone()
                 spatial_pos_[spatial_pos_ == 0] = 1  # set pad to 1
@@ -895,41 +893,42 @@ class AtomFeature(nn.Module):
     Compute atom features for each atom in the molecule.
     """
 
-    def __init__(self, num_heads, num_atoms, num_in_degree, hidden_dim, n_layers, is_3d=True):
+    def __init__(self, num_heads, num_atoms, num_in_degree, hidden_dim):
         super(AtomFeature, self).__init__()
         self.num_heads = num_heads
         self.num_atoms = num_atoms
-        self.is_3d = is_3d
 
         # 1 for graph token
-        self.atom_encoder = nn.Embedding(num_atoms + 1, hidden_dim, padding_idx=0)
+        self.atom_encoder = nn.Embedding(512, hidden_dim, padding_idx=0)
         self.in_degree_encoder = nn.Embedding(num_in_degree, hidden_dim, padding_idx=0)
+        self.dist_sum_encoder = nn.Embedding(512, hidden_dim, padding_idx=0)
    
 
         self.graph_token = nn.Embedding(1, hidden_dim)
 
         # self.apply(lambda module: init_params(module, n_layers=n_layers))
 
-    def forward(self, src_node_feat, src_xd_feat):
+    def forward(self, src_node_feat, src_xd_feat, modality):
         x = src_node_feat
         n_graph, n_node = x.size()[:2]
 
         # node feauture + graph token
         node_feature = self.atom_encoder(x).sum(dim=-2) # [n_graph, n_node, n_hidden]
 
-        if not self.is_3d:
+        if modality == '2d':
             in_degree = src_xd_feat
             degree_feature = self.in_degree_encoder(in_degree) 
             node_feature = node_feature + degree_feature
         else:
-            dist_sum_feature = src_xd_feat
-            node_feature = node_feature + dist_sum_feature.sum(dim=1)
+            dist_feature = src_xd_feat
+            dist_sum_feature = dist_feature.sum(dim=-1)
+            dist_sum_feature = dist_sum_feature.long()
+            dist_sum_embddding = self.dist_sum_encoder(dist_sum_feature)
+            node_feature = node_feature + dist_sum_embddding
 
-        graph_token_feature = self.graph_token.weight.unsqueeze(0).repeat(n_graph, 1, 1)
+        # graph_node_feature = node_feature
 
-        graph_node_feature = torch.cat([graph_token_feature, node_feature], dim=1)
-
-        return graph_node_feature
+        return node_feature
 
 
 

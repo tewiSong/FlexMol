@@ -175,12 +175,13 @@ def main():
                 max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
-                accelerator=cfg.pretrain_args.device,
+                # accelerator=cfg.pretrain_args.device,
+                accelerator='cpu',
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,
-                strategy="ddp",
-                gpus=2,
-                num_nodes=1
+                # strategy="ddp",
+                gpus=0,
+                # num_nodes=1
             )
 
     

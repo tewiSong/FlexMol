@@ -218,7 +218,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/tmp.lmdb'
+    split_path = '/home/stw/dataset/pcqm_2d3d/train.lmdb'
 
     noise_type = 'uniform'
     noise = 1.0
@@ -255,7 +255,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         # adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
         edge_input_dataset = KeyDataset(dataset, "edge_input")
         spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
-        node_feat_dataset = KeyDataset(dataset, "x")
+        node_feat_dataset = KeyDataset(dataset, "node_feat")
         in_degree_dataset = KeyDataset(dataset, "in_degree")
         
         # token_edge_index_dataset = TokenizeDataset2D(
