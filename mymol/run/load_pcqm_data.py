@@ -165,11 +165,11 @@ def collate_with2d_fn(batch, dict, device='cuda'):
     src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
 
     # 0822
-    src_node_feat = [d['net_input.src_node_feat'] for d in batch]
-    src_node_feat = collate_tokens_2d(src_node_feat, pad_idx=0)
+    # src_node_feat = [d['net_input.src_node_feat'] for d in batch]
+    # src_node_feat = collate_tokens_2d(src_node_feat, pad_idx=0)
 
-    src_in_degree =[d['net_input.src_in_degree'] for d in batch]
-    src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
+    # src_in_degree =[d['net_input.src_in_degree'] for d in batch]
+    # src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
 
 
     

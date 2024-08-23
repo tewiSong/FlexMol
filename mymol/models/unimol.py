@@ -139,12 +139,14 @@ class UniMolModel(BaseUnicoreModel):
         self.args.encoder_layers = args.encoder_layers
         self.padding_idx = dictionary.pad()
         self.max_len = len(dictionary)
-        self.embed_tokens_2d = nn.Embedding(
-            self.max_len, args.encoder_embed_dim, self.padding_idx
+        if not args.train_with_2d:
+            self.embed_tokens_2d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
         )
-        self.embed_tokens_3d = nn.Embedding(
-            self.max_len, args.encoder_embed_dim, self.padding_idx
-        )
+        if not args.train_with_3d:
+            self.embed_tokens_3d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
+            )
         self._num_updates = None
         
         # self.shared_self_attn = TransformerEncoderLayer(embed_dim=args.encoder_embed_dim, attention_heads=args.encoder_attention_heads, ffn_embed_dim=args.encoder_ffn_embed_dim, dropout=args.emb_dropout)
@@ -241,7 +243,7 @@ class UniMolModel(BaseUnicoreModel):
             shared_attention_layer = self.shared_self_attn_decoder
         )
 
-        # 
+        
         # 
         # self.encoder_2d.load_state_dict(torch.load(args.init_2d_expert_path))
         # self.encoder_3d.load_state_dict(torch.load(args.init_3d_expert_path)) 
@@ -297,6 +299,9 @@ class UniMolModel(BaseUnicoreModel):
             self.spd_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
             self.multi_hop_max_dist = args.multi_hop_max_dist
             self.edge_encoder = nn.Embedding(15 + 1, K, padding_idx=0)
+            # 0822
+            num_spatial = 128
+            self.spatial_pos_encoder = nn.Embedding(num_spatial, args.encoder_attention_heads, padding_idx=0)
             self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
 
         if self.args.train_with_3d:
@@ -412,7 +417,11 @@ class UniMolModel(BaseUnicoreModel):
                                 (spatial_pos_.float().unsqueeze(-1)))  # torch.Size([4, 18, 18, 128])
                 edge_input = self.spd_proj(edge_input) # # 4,19,19, 64
                 edge_input = edge_input.permute(0, 3, 1, 2)  # 4,64,19,19    
-                return edge_input
+
+                # 0822
+                spatial_pos_bias = self.spatial_pos_encoder(src_spatial_pos).permute(0, 3, 1, 2)
+
+                return edge_input + spatial_pos_bias
 
             # def get_2d_adj_features(edge_input):
             #     n_node = edge_input.size(1)
