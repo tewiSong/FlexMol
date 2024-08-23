@@ -79,6 +79,15 @@ class Cfg:
 #         assert len(raw_data) < self.max_seq_len and len(raw_data) > 0
 #         tokenized_data = [torch.from_numpy(self.dictionary.vec_index(seq)).long() for seq in raw_data]
 #         return tokenized_data
+
+def pad_2d_unsqueeze(x, padlen):
+    # pad node_feature
+    xlen, xdim = x.size()
+    if xlen < padlen:
+        new_x = x.new_zeros([padlen, xdim], dtype=x.dtype)
+        new_x[:xlen, :] = x
+        x = new_x
+    return x.unsqueeze(0)
     
 def collate_tokens_2d(
     values,
@@ -103,16 +112,7 @@ def collate_tokens_2d(
     return res
 
 def pad_adj_tensor(adj_tensor, max_num_atoms):
-    """
-    对邻接张量进行填充，使其形状一致。
 
-    参数:
-    adj_tensor (np.ndarray): 形状为 (num_atoms, num_atoms, 3) 的邻接张量。
-    max_num_atoms (int): 填充后的张量的最大原子数。
-
-    返回:
-    padded_adj_tensor (np.ndarray): 填充后的邻接张量，形状为 (max_num_atoms, max_num_atoms, 3)。
-    """
     num_atoms = adj_tensor.shape[0]
     padded_adj_tensor = np.zeros((max_num_atoms, max_num_atoms, 3))
 
@@ -121,15 +121,7 @@ def pad_adj_tensor(adj_tensor, max_num_atoms):
     return padded_adj_tensor
 
 def collate_adj_tensor(batch, max_num_atoms):
-    """
-    对一个批次中的数据进行填充，使其形状一致。
 
-    参数:
-    batch (list): 批次中的数据列表，每个元素是一个包含 adj_tensor 的字典。
-
-    返回:
-    batch_adj_tensors (torch.Tensor): 填充后的批次邻接张量，形状为 (batch_size, max_num_atoms, max_num_atoms, 3)。
-    """
     # max_num_atoms = max(item['net_input.src_adj_feat'].shape[0] for item in batch)  
     batch_adj_tensors = [pad_adj_tensor(item['net_input.src_adj_feat'], max_num_atoms) for item in batch]
  
@@ -166,10 +158,12 @@ def collate_with2d_fn(batch, dict, device='cuda'):
 
     # 0822
     # src_node_feat = [d['net_input.src_node_feat'] for d in batch]
-    # src_node_feat = collate_tokens_2d(src_node_feat, pad_idx=0)
+    # src_node_feat = pad_2d_unsqueeze(src_node_feat, max_num_atoms)
+    src_node_feat = torch.cat([pad_2d_unsqueeze(
+        d['net_input.src_node_feat'], max_num_atoms) for d in batch])
 
-    # src_in_degree =[d['net_input.src_in_degree'] for d in batch]
-    # src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
+    src_in_degree =[d['net_input.src_in_degree'] for d in batch]
+    src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
 
 
     
@@ -202,7 +196,9 @@ def collate_with2d_fn(batch, dict, device='cuda'):
             "src_edge_type": src_edge_type.to(device),
             # "src_adj_feat": src_adj_feat.to(device),
             "src_edge_input":src_edge_input.to(device),
-            "src_spatial_pos":src_spatial_pos.to(device)
+            "src_spatial_pos":src_spatial_pos.to(device),
+            "src_node_feat":src_node_feat.to(device),
+            "src_in_degree":src_in_degree.to(device),
         }, {
             "tokens_target": tokens_target.to(device),
             "distance_target": distance_target.to(device),
