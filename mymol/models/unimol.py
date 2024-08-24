@@ -137,6 +137,7 @@ class UniMolModel(BaseUnicoreModel):
         super().__init__()
         base_architecture(args)
         self.args = args
+        self.device = args.device
         self.args.dropout = args.dropout
         self.args.encoder_layers = args.encoder_layers
         self.padding_idx = dictionary.pad()
@@ -290,11 +291,14 @@ class UniMolModel(BaseUnicoreModel):
         # self.encoder_2d.layers.self_attn = self.encoder_3d.layers.self_attn
 
 
-        self.decoder_proj_3dto2d = nn.Linear(
-            args.encoder_embed_dim, args.encoder_embed_dim)   
+        # self.decoder_proj_3dto2d = nn.Linear(
+        #     args.encoder_embed_dim, args.encoder_embed_dim)   
         
-        self.decoder_proj_2dto3d = nn.Linear(
-            args.encoder_embed_dim, args.encoder_embed_dim) 
+        # self.decoder_proj_2dto3d = nn.Linear(
+        #     args.encoder_embed_dim, args.encoder_embed_dim) 
+        # 0824
+        self.encoder_pair_rep_2d_linear = None
+        self.decoder_pair_rep_2dto3d_linear = None
         
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
@@ -313,7 +317,7 @@ class UniMolModel(BaseUnicoreModel):
 
         # stw: add
         if self.args.train_with_2d:
-            self.adj_feature_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
+            # self.adj_feature_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
             self.spd_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
             self.multi_hop_max_dist = args.multi_hop_max_dist
             self.edge_encoder = nn.Embedding(128 , K, padding_idx=0)
@@ -389,6 +393,7 @@ class UniMolModel(BaseUnicoreModel):
         if self.args.train_with_3d:
 
             x_3d = self.atom_feature(src_node_feat, src_distance, '3d')
+            bsz, num_atoms, dim = x_3d.size()
             
             def get_dist_features(dist, et):
                 n_node = dist.size(-1) # 19
@@ -479,7 +484,15 @@ class UniMolModel(BaseUnicoreModel):
 
             encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
             delta_encoder_pair_rep_2d[delta_encoder_pair_rep_2d == float("-inf")] = 0
-    
+
+            # 0824
+            # encoder_pair_rep_2d = encoder_pair_rep_2d.permute(0, 3, 1, 2)
+            # encoder_pair_rep_2d = encoder_pair_rep_2d.reshape(-1,num_atoms,num_atoms)
+            # self.encoder_pair_rep_2d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
+            # encoder_pair_rep_2d = self.encoder_pair_rep_2d_linear(encoder_pair_rep_2d)
+
+            # encoder_pair_rep_2d = 
+            # # 
 
             
            
@@ -527,7 +540,10 @@ class UniMolModel(BaseUnicoreModel):
     
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.reshape(-1,num_atoms,num_atoms)
-            delta_encoder_pair_rep = delta_encoder_pair_rep_2d 
+            # 0824
+            self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
+            decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
+
             #  2d->3d decoder end
 
 
@@ -547,7 +563,7 @@ class UniMolModel(BaseUnicoreModel):
 
         elif self.args.train_with_3d:
              # 3d->2d expert decoder
-            bsz, num_atoms, dim = x_3d.size()
+           
             bsz, num_atoms,_, n_heads = encoder_pair_rep_3d.size()
            
             (
@@ -605,9 +621,12 @@ class UniMolModel(BaseUnicoreModel):
     
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.reshape(-1,num_atoms,num_atoms)
-            delta_encoder_pair_rep = delta_encoder_pair_rep_2d 
+            # 0824
+            self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
+            decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
+
             #  2d->3d decoder end
-            attn_bias = decoder_attn_bias_3dto2d + graph_attn_bias_2d_copy
+            attn_bias = decoder_attn_bias_2dto3d + graph_attn_bias_2d_copy
             mol_rep = decoder_output_2dto3d + encoder_rep_2d
  
             x_norm = x_norm_2d
@@ -687,8 +706,8 @@ class UniMolModel(BaseUnicoreModel):
                     x_norm + x_norm_decoder + x_norm_mm,
                     delta_encoder_pair_rep_norm + delta_decoder_pair_rep_norm + delta_encoder_pair_rep_norm_mm,
                     # stw:
-                    x_2d,
-                    x_3d,
+                    encoder_rep_2d,
+                    encoder_rep_3d,
                     decoder_output_2dto3d,
                     decoder_output_3dto2d,
                     #
@@ -707,8 +726,8 @@ class UniMolModel(BaseUnicoreModel):
                     x_norm + x_norm_mm,
                     delta_encoder_pair_rep_norm + delta_encoder_pair_rep_norm_mm +  delta_decoder_pair_rep_norm,
                     # stw:
-                    x_3d,
-                    x_3d,
+                    encoder_rep_3d,
+                    encoder_rep_3d,
                     decoder_output_3dto2d,
                     decoder_output_3dto2d,
                     #
