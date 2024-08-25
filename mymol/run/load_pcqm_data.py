@@ -5,7 +5,7 @@
 
 import os
 import sys
-sys.path.append("/home/stw/plMyMol")
+sys.path.append("/home/skl/stw/plMyMol")
 os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 
 import numpy as np
@@ -48,7 +48,7 @@ class DictToObject(object):
 class Cfg:
     def __init__(self, file_name):
         # file_path = osp.join('conf', file_name)
-        file_path = '/home/stw/plMyMol/conf/run.yml'
+        file_path = '/home/skl/stw/plMyMol/conf/run.yml'
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             # self.model_args = DictToObject(conf.get('model_args', {}))
@@ -218,7 +218,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/pcqm_2d3d/train.lmdb'
+    split_path = '/home/skl/stw/dataset/pcqm_nf.lmdb'
 
     noise_type = 'uniform'
     noise = 1.0
@@ -255,7 +255,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
         # adj_tensor_dataset = KeyDataset(dataset, "edge_feat_adj")
         edge_input_dataset = KeyDataset(dataset, "edge_input")
         spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
-        node_feat_dataset = KeyDataset(dataset, "node_feat")
+        node_feat_dataset = KeyDataset(dataset, "x")
         in_degree_dataset = KeyDataset(dataset, "in_degree")
         
         # token_edge_index_dataset = TokenizeDataset2D(
@@ -343,7 +343,7 @@ def load_pcqm_dataset(dictionary, mask_idx, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     cfg = Cfg("run.yml")
     cfg.pretrain_args.seed = 1

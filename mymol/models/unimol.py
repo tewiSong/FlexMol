@@ -541,8 +541,8 @@ class UniMolModel(BaseUnicoreModel):
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.reshape(-1,num_atoms,num_atoms)
             # 0824
-            self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
-            decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
+            # self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
+            # decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
 
             #  2d->3d decoder end
 
@@ -622,8 +622,8 @@ class UniMolModel(BaseUnicoreModel):
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.permute(0, 3, 1, 2)
             decoder_attn_bias_2dto3d = decoder_attn_bias_2dto3d.reshape(-1,num_atoms,num_atoms)
             # 0824
-            self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
-            decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
+            # self.decoder_pair_rep_2dto3d_linear = nn.Linear(num_atoms, num_atoms).to(self.device)
+            # decoder_attn_bias_2dto3d = self.decoder_pair_rep_2dto3d_linear(decoder_attn_bias_2dto3d)
 
             #  2d->3d decoder end
             attn_bias = decoder_attn_bias_2dto3d + graph_attn_bias_2d_copy
