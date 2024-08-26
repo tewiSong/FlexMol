@@ -65,9 +65,8 @@ finetune_args:
   wd: 0.0001
   only_polar: 0
   mode: train
-  device: cuda
   max_atoms: 256
-  model_path: tb_logs/pcqm/version_110/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/pcqm/version_134/checkpoints/best-checkpoint.ckpt
   task_name: bbbp
   num_classes: 2
   conf_size: 11
@@ -77,4 +76,5 @@ finetune_args:
   val_check_interval: 5
   epoch: 40
   dropout: 0.0
-  
+  with_decoder: True
+  device: cuda

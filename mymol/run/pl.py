@@ -1,23 +1,11 @@
 import pytorch_lightning as pl
 from torch.optim import Adam
-import logging
-import os
-import os.path as osp
-import sys
-sys.path.append('~/plMyMol')
-import json
-import datetime
-import torch
-import random
-import numpy as np
-from tqdm import tqdm
-# from MyMol.mymol.run.utils import Cfg
-from torch.utils.tensorboard import SummaryWriter
+
+
 from torch.utils.data import DataLoader
-from mymol.models import UniMolModel
-import torch.optim as optim
+
 from mymol.run import load_dataset, collate_fn, Cfg
-from mymol.losses import UniMolLoss
+
 
 
 import torch.optim.lr_scheduler as lr_scheduler

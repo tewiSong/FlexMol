@@ -7,6 +7,8 @@ import os.path as osp
 import random
 os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 from mymol.models import UniMolModel
+from mymol.models import UniMolModelwoDecoder
+from mymol.models import UniMolModelDecoderAR
 
 from mymol.finetune import load_dataset
 # from mymol.finetune import MyLightningModule
@@ -150,7 +152,11 @@ def main():
         cfg.finetune_args.remove_hydrogen = True
         cfg.finetune_args.remove_polar_hydrogen = True
 
-    my_model = UniMolModel(cfg.finetune_args, dictionary)
+
+    if cfg.finetune_args.with_decoder:
+        my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
+    else:
+        my_model = UniMolModelwoDecoder(cfg.finetune_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
     # checkpoint = torch.load(cfg.finetune_args.model_path)
     # my_model.load_state_dict(checkpoint['model_state_dict'])

@@ -928,22 +928,28 @@ class AtomFeature(nn.Module):
         # self.apply(lambda module: init_params(module, n_layers=n_layers))
 
     def forward(self, src_node_feat, src_xd_feat, modality):
-        x = src_node_feat
-        n_graph, n_node = x.size()[:2]
-
-        # node feauture + graph token
-        node_feature = self.atom_encoder(x).sum(dim=-2) # [n_graph, n_node, n_hidden]
-
+        
         if modality == '2d':
+            
+            # [n_graph, n_node, n_hidden]
             in_degree = src_xd_feat
             degree_feature = self.in_degree_encoder(in_degree) 
-            node_feature = node_feature + degree_feature
+            if src_node_feat is not None:
+                node_feature = self.atom_encoder(src_node_feat).sum(dim=-2) 
+                node_feature = node_feature + degree_feature
+            else:
+                node_feature = degree_feature
         else:
             dist_feature = src_xd_feat
             dist_sum_feature = dist_feature.sum(dim=-1)
             dist_sum_feature = dist_sum_feature.long()
             dist_sum_embddding = self.dist_sum_encoder(dist_sum_feature)
-            node_feature = node_feature + dist_sum_embddding
+            if src_node_feat is not None:
+                node_feature = self.atom_encoder(src_node_feat).sum(dim=-2) 
+                node_feature = node_feature + dist_sum_embddding
+            else:
+                node_feature = dist_sum_embddding
+            
 
         # graph_node_feature = node_feature
 
