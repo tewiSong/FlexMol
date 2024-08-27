@@ -5,12 +5,13 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
 from mymol.models import UniMolModel
 from mymol.models import UniMolModelwoDecoder
 from mymol.models import UniMolModelDecoderAR
 
 from mymol.finetune import load_dataset
+from mymol.finetune import load_dataset_2d3d
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
@@ -154,7 +155,7 @@ def main():
 
 
     if cfg.finetune_args.with_decoder:
-        my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
+        my_model = UniMolModel(cfg.finetune_args, dictionary)
     else:
         my_model = UniMolModelwoDecoder(cfg.finetune_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
@@ -189,9 +190,15 @@ def main():
             finetune_loss = FinetuneMSELoss(mean=mean_task, std=std_task, args=cfg.finetune_args)
 
     # Set training configuration
-    lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
-    lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
-    lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
+    if cfg.finetune_args.train_with_2d and cfg.finetune_args.train_with_2d:
+        lmdb_data_train = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+        lmdb_data_valid = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+        lmdb_data_test = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
+     
+    else:
+        lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+        lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+        lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
      
 
     lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
@@ -212,12 +219,12 @@ def main():
         )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
-            accelerator='gpu',
+            accelerator='cpu',
             val_check_interval=cfg.finetune_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
             # strategy="ddp",
-            gpus=1,  # 使用单个GPU
+            gpus=0,  # 使用单个GPU
             num_nodes=1,
         )
     else:

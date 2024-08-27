@@ -50,7 +50,7 @@ finetune_args:
   do_train: True
   do_validate: True
   do_test: True
-  train_with_2d: False
+  train_with_2d: True
   train_with_3d: True
   init_checkpoint:
   encoder_layers: 8
@@ -66,6 +66,7 @@ finetune_args:
   only_polar: 0
   mode: train
   max_atoms: 256
+  multi_hop_max_dist: 1024
   model_path: tb_logs/pcqm/version_134/checkpoints/best-checkpoint.ckpt
   task_name: bbbp
   num_classes: 2
@@ -77,4 +78,4 @@ finetune_args:
   epoch: 40
   dropout: 0.0
   with_decoder: True
-  device: cuda
+  device: cpu

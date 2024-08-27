@@ -943,6 +943,7 @@ class AtomFeature(nn.Module):
             dist_feature = src_xd_feat
             dist_sum_feature = dist_feature.sum(dim=-1)
             dist_sum_feature = dist_sum_feature.long()
+            dist_sum_feature = torch.clamp(dist_sum_feature, max=511)
             dist_sum_embddding = self.dist_sum_encoder(dist_sum_feature)
             if src_node_feat is not None:
                 node_feature = self.atom_encoder(src_node_feat).sum(dim=-2) 

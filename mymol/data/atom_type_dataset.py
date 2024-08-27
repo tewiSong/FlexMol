@@ -31,4 +31,8 @@ class AtomTypeDataset(BaseWrapperDataset):
             self.dataset[index]["coordinates"] = self.dataset[index]["coordinates"][
                 :min_len
             ]
+            self.dataset[index]["in_degree"] = self.dataset[index]["in_degree"][:min_len]
+            self.dataset[index]["node_feature"] = self.dataset[index]["node_feature"][:min_len][:]
+            self.dataset[index]["edge_input"] = self.dataset[index]["edge_input"][:min_len][:min_len][:]
+            self.dataset[index]["spatial_pos"] = self.dataset[index]["spatial_pos"][:min_len][:min_len]
         return self.dataset[index]

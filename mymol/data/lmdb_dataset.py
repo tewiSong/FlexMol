@@ -38,7 +38,7 @@ class LMDBDataset:
     def __len__(self):
         return len(self._keys)
 
-    @lru_cache(maxsize=16)
+    @lru_cache(maxsize=128)
     def __getitem__(self, idx):
         if not hasattr(self, "env"):
             self.connect_db(self.db_path, save_to_self=True)

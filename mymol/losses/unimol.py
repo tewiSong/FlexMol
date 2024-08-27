@@ -7,6 +7,7 @@ import torch.nn.functional as F
 from unicore import metrics
 from unicore.losses import UnicoreLoss, register_loss
 from torch import nn
+from torch_geometric.nn import global_mean_pool
 
 class SmoothMSELoss(nn.Module):
     def __init__(self, epsilon=1e-6):
@@ -22,6 +23,50 @@ def stable_mse_loss(x, x_hat):
     # 对 inf 和 NaN 进行处理
     loss = torch.where(torch.isfinite(loss), loss, torch.tensor(0.0, device=loss.device))
     return loss
+
+def dual_CL(X, Y, temp):
+    CL_loss_1 = do_CL(X, Y, temp)
+    CL_loss_2 = do_CL(Y, X, temp)
+    return (CL_loss_1 + CL_loss_2) / 2
+
+def do_CL(X, Y, temp):
+    # if args.normalize:
+    X = F.normalize(X, dim=-1)
+    Y = F.normalize(Y, dim=-1)
+
+    # if args.CL_similarity_metric == 'InfoNCE_dot_prod':
+    criterion = nn.CrossEntropyLoss()
+    B = X.size()[0]
+    logits = torch.mm(X, Y.transpose(1, 0))  # B*B
+    logits = torch.div(logits, temp)
+    labels = torch.arange(B).long().to(logits.device)  # B*1
+
+    CL_loss = criterion(logits, labels)
+    # pred = logits.argmax(dim=1, keepdim=False)
+    # CL_acc = pred.eq(labels).sum().detach().cpu().item() * 1. / B
+
+    # elif args.CL_similarity_metric == 'EBM_dot_prod':
+    #     criterion = nn.BCEWithLogitsLoss()
+    #     neg_Y = torch.cat([Y[cycle_index(len(Y), i + 1)]
+    #                        for i in range(args.CL_neg_samples)], dim=0)
+    #     neg_X = X.repeat((args.CL_neg_samples, 1))
+
+    #     pred_pos = torch.sum(X * Y, dim=1) / args.T
+    #     pred_neg = torch.sum(neg_X * neg_Y, dim=1) / args.T
+
+    #     loss_pos = criterion(pred_pos, torch.ones(len(pred_pos)).to(pred_pos.device))
+    #     loss_neg = criterion(pred_neg, torch.zeros(len(pred_neg)).to(pred_neg.device))
+    #     CL_loss = loss_pos + args.CL_neg_samples * loss_neg
+
+    #     CL_acc = (torch.sum(pred_pos > 0).float() +
+    #               torch.sum(pred_neg < 0).float()) / \
+    #              (len(pred_pos) + len(pred_neg))
+    #     CL_acc = CL_acc.detach().cpu().item()
+
+    # else:
+    #     raise Exception
+
+    return CL_loss
     
 # @register_loss("unimol")
 class UniMolLoss(nn.Module):
@@ -115,15 +160,17 @@ class UniMolLoss(nn.Module):
 
         if self.args.cs_loss > 0:
              # infoNCE:
-            batch_size, num_atoms, dim = encoder_rep_2d.shape
-            sim_matrix = torch.matmul(encoder_rep_2d,encoder_rep_3d.transpose(1, 2)) / self.args.temperature
-            # positive_sim = torch.diagonal(sim_matrix, dim1=-2, dim2=-1).unsqueeze(1)
-            negative_sim = sim_matrix.flatten(0, 1)
-            labels = torch.zeros(batch_size * num_atoms, dtype=torch.long).to(encoder_rep_2d.device)
-            loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
+            # batch_size, num_atoms, dim = encoder_rep_2d.shape
+            # sim_matrix = torch.matmul(encoder_rep_2d,encoder_rep_3d.transpose(1, 2)) / self.args.temperature
+            # # positive_sim = torch.diagonal(sim_matrix, dim1=-2, dim2=-1).unsqueeze(1)
+            # negative_sim = sim_matrix.flatten(0, 1)
+            # labels = torch.zeros(batch_size * num_atoms, dtype=torch.long).to(encoder_rep_2d.device)
+            # loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
+            
+            cl_loss = dual_CL(encoder_rep_2d.mean(1), encoder_rep_3d.mean(1), self.args.temperature)
 
-            loss = loss + self.args.cs_loss * loss_cs
-            logging_output["cs_loss"] = loss_cs.data
+            loss = loss + self.args.cs_loss * cl_loss
+            logging_output["cs_loss"] = cl_loss.data
 
         if self.args.rec_loss > 0:
             # loss_rec_mol = self.criterion(encoder_rep_2d, decoder_mol_rep_3dto2d) + self.criterion(encoder_rep_3d, decoder_mol_rep_2dto3d)
@@ -268,5 +315,3 @@ class UniMolLoss(nn.Module):
         #     reduction="mean",
         # )
         return masked_stp_loss
-
-

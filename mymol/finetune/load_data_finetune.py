@@ -45,7 +45,7 @@ from tqdm import tqdm
 import torch
 from typing import List, NamedTuple
 from mymol.run import Cfg
-
+from mymol.data import PickleDataset
 
     
 def collate_tokens_2d(
@@ -114,7 +114,7 @@ def load_dataset(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '../dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
+    split_path = '../dataset/finetune_2d3d/' + task + '/' + split + '.lmdb'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -124,6 +124,7 @@ def load_dataset(dictionary, task, split, args):
     conf_size = args.conf_size
 
     dataset = LMDBDataset(split_path)
+    # dataset = PickleDataset(split_path)
 
     if split == 'train':
         tgt_dataset = KeyDataset(dataset, "target")
@@ -170,7 +171,7 @@ def load_dataset(dictionary, task, split, args):
         src_dataset, dictionary.bos(), dictionary.eos()
     )
 
-    edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
+    edge_type = EdgeTypeDataset(src_dataset, len(dictionary)) 
     coord_dataset = FromNumpyDataset(coord_dataset)
     coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
     distance_dataset = DistanceDataset(coord_dataset)
@@ -191,21 +192,21 @@ def load_dataset(dictionary, task, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('~/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
     
     cfg = Cfg("run.yml")
-    cfg.dataset_args.seed = 1
-    if cfg.run_args.only_polar > 0:
-        cfg.dataset_args.remove_polar_hydrogen = True
-    elif cfg.run_args.only_polar < 0:
-        cfg.dataset_args.remove_polar_hydrogen = False
+    cfg.finetune_args.seed = 1
+    if cfg.finetune_args.only_polar > 0:
+        cfg.finetune_args.remove_polar_hydrogen = True
+    elif cfg.finetune_args.only_polar < 0:
+        cfg.finetune_args.remove_polar_hydrogen = False
     else:
-        cfg.dataset_args.remove_hydrogen = True
-        cfg.dataset_args.remove_polar_hydrogen = True
+        cfg.finetune_args.remove_hydrogen = True
+        cfg.finetune_args.remove_polar_hydrogen = True
 
     split = 'train'
     
-    lmdb_data = load_dataset(dictionary, 'qm7dft', split=split, args=cfg.dataset_args)
+    lmdb_data = load_dataset(dictionary, 'bbbp', split=split, args=cfg.finetune_args)
     
     device = torch.device('cuda')
     dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
