@@ -28,7 +28,13 @@ class ConformerSampleDataset(BaseWrapperDataset):
         with data_utils.numpy_seed(self.seed, epoch, index):
             sample_idx = np.random.randint(size)
         coordinates = self.dataset[index][self.coordinates][sample_idx]
-        return {"atoms": atoms, "coordinates": coordinates.astype(np.float32)}
+        return {"atoms": atoms, 
+                "coordinates": coordinates.astype(np.float32),
+                "node_feat":self.dataset[index]['x'],
+                "in_degree":self.dataset[index]['in_degree'],
+                "edge_input": self.dataset[index]['edge_input'],
+                "spatial_pos": self.dataset[index]['spatial_pos'],
+                }
 
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)

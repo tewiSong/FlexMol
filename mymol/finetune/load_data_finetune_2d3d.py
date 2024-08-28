@@ -121,7 +121,9 @@ def collate_fn_2d3d(batch, dict, device='cuda'):
 
     
 
-    max_num_atoms = max(item['net_input.src_in_degree'].shape[0] for item in batch)  
+    max_num_atoms = max(item['net_input.src_edge_input'].shape[0] for item in batch)
+    # max_num_atoms_2 = max(item['net_input.src_distance'].shape[0] for item in batch)
+    # max_num_atoms = min(max_num_atoms_2,max_num_atoms)
     src_node_feat = torch.cat([pad_2d_unsqueeze(
         d['net_input.src_node_feat'], max_num_atoms) for d in batch])
 
@@ -137,6 +139,10 @@ def collate_fn_2d3d(batch, dict, device='cuda'):
             "src_coord": src_coord.to(device),
             "src_distance": src_distance.to(device),
             "src_edge_type": src_edge_type.to(device),
+            "src_edge_input": src_edge_input.to(device),
+            "src_node_feat": src_node_feat.to(device),
+            "src_in_degree": src_in_degree.to(device),
+            "src_spatial_pos": src_spatial_pos.to(device)
         }, {
             "finetune_target": finetune_target.to(device),
         }
@@ -179,10 +185,6 @@ def load_dataset_2d3d(dictionary, task, split, args):
         tgt_dataset = KeyDataset(dataset, "target")
         smi_dataset = KeyDataset(dataset, "smi")
 
-        dataset = AtomTypeDataset(dataset, dataset)
-        tgt_dataset = KeyDataset(dataset, "target")
-        smi_dataset = KeyDataset(dataset, "smi")
-
     dataset = RemoveHydrogenDataset(
         dataset,
         "atoms",
@@ -197,7 +199,7 @@ def load_dataset_2d3d(dictionary, task, split, args):
     dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
     src_dataset = KeyDataset(dataset, "atoms")
     in_degree_dataset = KeyDataset(dataset, "in_degree")
-    node_feat_dataset = KeyDataset(dataset, "x")
+    node_feat_dataset = KeyDataset(dataset, "node_feat")
     src_dataset = TokenizeDataset(
         src_dataset, dictionary, max_seq_len=max_seq_len
     )
@@ -262,7 +264,7 @@ if __name__ == "__main__":
         cfg.finetune_args.remove_hydrogen = True
         cfg.finetune_args.remove_polar_hydrogen = True
 
-    split = 'train'
+    split = 'valid'
     
     lmdb_data = load_dataset_2d3d(dictionary, 'bbbp', split=split, args=cfg.finetune_args)
     

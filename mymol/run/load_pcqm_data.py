@@ -6,7 +6,7 @@
 import os
 import sys
 sys.path.append("/home/stw/plMyMol")
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
 
 import numpy as np
 from unicore.data import (

@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 from mymol.models import UniMolModel
 from mymol.models import UniMolModelwoDecoder
 from mymol.models import UniMolModelDecoderAR
@@ -219,12 +219,12 @@ def main():
         )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
-            accelerator='cpu',
+            accelerator='gpu',
             val_check_interval=cfg.finetune_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
             # strategy="ddp",
-            gpus=0,  # 使用单个GPU
+            gpus=1,  # 使用单个GPU
             num_nodes=1,
         )
     else:

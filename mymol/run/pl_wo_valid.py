@@ -80,8 +80,8 @@ class MyLightningWOValidModule(pl.LightningModule):
         # current_step = self.current_epoch * len(self.train_dataloader()) + batch_idx
 
         if self.current_epoch >= 8:  
-            # for param in self.model.encoder_2d.parameters():
-            #     param.requires_grad = False
+            for param in self.model.encoder_2d.parameters():
+                param.requires_grad = False
 
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
