@@ -160,12 +160,14 @@ class UniMolModel(BaseUnicoreModel):
         #     self.embed_tokens_3d = nn.Embedding(
         #         self.max_len, args.encoder_embed_dim, self.padding_idx
         #     )
-        # self.embed_tokens_2d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        # )
-        # self.embed_tokens_3d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        #     )
+        self.embed_tokens_2d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
+        )
+        init.xavier_uniform_(self.embed_tokens_2d.weight)
+        self.embed_tokens_3d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
+            )
+        init.xavier_uniform_(self.embed_tokens_3d.weight)
         self._num_updates = None
         
         # self.shared_self_attn = TransformerEncoderLayer(embed_dim=args.encoder_embed_dim, attention_heads=args.encoder_attention_heads, ffn_embed_dim=args.encoder_ffn_embed_dim, dropout=args.emb_dropout)
@@ -334,7 +336,13 @@ class UniMolModel(BaseUnicoreModel):
             self.gbf = GaussianLayer(K, n_edge_type)
         # stw: end
 
-        
+
+        hidden_sizes = [args.encoder_embed_dim, args.encoder_embed_dim//2, args.encoder_embed_dim]  # 隐藏层的节点数量
+    
+
+        self.mlp_2d = MLP(args.encoder_embed_dim, hidden_sizes, args.encoder_embed_dim)
+        self.mlp_3d = MLP(args.encoder_embed_dim, hidden_sizes, args.encoder_embed_dim)
+                
         self.num_heads = K
 
         if args.masked_coord_loss > 0:
@@ -385,8 +393,12 @@ class UniMolModel(BaseUnicoreModel):
         if not padding_mask.any():
             padding_mask = None
         
-        # x_3d = self.embed_tokens_3d(src_tokens)
-        # x_2d = self.embed_tokens_2d(src_tokens)
+        x_3d_hat = self.embed_tokens_3d(src_tokens)
+        x_3d_hat = self.mlp_3d(x_3d_hat)
+
+
+        x_2d_hat = self.embed_tokens_2d(src_tokens)
+        x_2d_hat = self.mlp_2d(x_2d_hat)
         
 
 
@@ -716,6 +728,10 @@ class UniMolModel(BaseUnicoreModel):
                     x_norm + x_norm_decoder + x_norm_mm,
                     delta_encoder_pair_rep_norm + delta_decoder_pair_rep_norm + delta_encoder_pair_rep_norm_mm,
                     # stw:
+                    x_2d,
+                    x_3d,
+                    x_2d_hat,
+                    x_3d_hat,
                     encoder_rep_2d,
                     encoder_rep_3d,
                     decoder_output_2dto3d,

@@ -34,10 +34,11 @@ pretrain_args:
   temperature: 0.5
   cs_loss: 2.0
   rec_loss: 1.5
+  nf_loss: 10
   encoder_layers: 8
   decoder_layers: 8
   max_steps: 100000000
-  epoch: 26
+  epoch: 30
   dropout: 0.1
   valid_steps: 10000
   num_workers: 0

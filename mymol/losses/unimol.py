@@ -97,6 +97,10 @@ class UniMolLoss(nn.Module):
             encoder_coord,
             x_norm,
             delta_encoder_pair_rep_norm,
+            x_2d,
+            x_3d,
+            x_2d_hat,
+            x_3d_hat,
             encoder_rep_2d,
             encoder_rep_3d,
             decoder_mol_rep_2dto3d,
@@ -158,6 +162,7 @@ class UniMolLoss(nn.Module):
             loss = loss + self.args.x_norm_loss * x_norm
             logging_output["x_norm_loss"] = x_norm.data
 
+        
         if self.args.cs_loss > 0:
              # infoNCE:
             # batch_size, num_atoms, dim = encoder_rep_2d.shape
@@ -171,6 +176,11 @@ class UniMolLoss(nn.Module):
 
             loss = loss + self.args.cs_loss * cl_loss
             logging_output["cs_loss"] = cl_loss.data
+
+        if self.args.nf_loss > 0:
+            loss_node_feat = stable_mse_loss(x_2d, x_2d_hat) + stable_mse_loss(x_3d, x_3d_hat)
+            loss = loss + self.args.nf_loss * loss_node_feat
+            logging_output["node_feat_loss"] = loss_node_feat.data
 
         if self.args.rec_loss > 0:
             # loss_rec_mol = self.criterion(encoder_rep_2d, decoder_mol_rep_3dto2d) + self.criterion(encoder_rep_3d, decoder_mol_rep_2dto3d)
