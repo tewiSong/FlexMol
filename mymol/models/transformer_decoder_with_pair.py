@@ -97,9 +97,9 @@ class TransformerDecoderWithPair(nn.Module):
 
         # account for padding while computing the representation
         if padding_mask is not None:
-            if x.size(1) != padding_mask.size(1):
-                x=x.narrow(1, 0, padding_mask.size(1))
-                attn_mask = attn_mask.narrow(1, 0, padding_mask.size(1)).narrow(2, 0, padding_mask.size(1))
+        #     if x.size(1) != padding_mask.size(1):
+        #         x=x.narrow(1, 0, padding_mask.size(1))
+        #         attn_mask = attn_mask.narrow(1, 0, padding_mask.size(1)).narrow(2, 0, padding_mask.size(1))
             x = x * (1 - padding_mask.unsqueeze(-1).type_as(x))
         seq_len = x.size(1)
         input_attn_mask = attn_mask

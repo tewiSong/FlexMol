@@ -51,7 +51,7 @@ finetune_args:
   do_train: True
   do_validate: True
   do_test: True
-  train_with_2d: True
+  train_with_2d: False
   train_with_3d: True
   init_checkpoint:
   encoder_layers: 8
@@ -78,4 +78,4 @@ finetune_args:
   epoch: 40
   dropout: 0.0
   with_decoder: True
-  device: cuda
+  device: cpu

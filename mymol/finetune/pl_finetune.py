@@ -154,10 +154,10 @@ def main():
         cfg.finetune_args.remove_polar_hydrogen = True
 
 
-    if cfg.finetune_args.with_decoder:
+    if cfg.finetune_args.train_with_3d and cfg.finetune_args.train_with_2d:
         my_model = UniMolModel(cfg.finetune_args, dictionary)
     else:
-        my_model = UniMolModelwoDecoder(cfg.finetune_args, dictionary)
+        my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
     # checkpoint = torch.load(cfg.finetune_args.model_path)
     # my_model.load_state_dict(checkpoint['model_state_dict'])
@@ -237,12 +237,12 @@ def main():
         )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
-            accelerator='gpu',
+            accelerator='cpu',
             callbacks=[checkpoint_callback, lr_monitor],
             val_check_interval=cfg.finetune_args.val_check_interval,
             logger=logger,
             # strategy="ddp"
-            gpus=1,  # 使用单个GPU
+            gpus=0,  # 使用单个GPU
             num_nodes=1,
         )
     
