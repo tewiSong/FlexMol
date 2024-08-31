@@ -36,10 +36,11 @@ class TTADataset(BaseWrapperDataset):
             "coordinates": coordinates.astype(np.float32),
             "smi": smi,
             "target": target,
-            # "node_feat":self.dataset[smi_idx]['x'],
-            # "in_degree":self.dataset[smi_idx]['in_degree'],
-            # "edge_input": self.dataset[smi_idx]['edge_input'],
-            # "spatial_pos": self.dataset[smi_idx]['spatial_pos'],
+            #
+            "node_feat":self.dataset[smi_idx]['x'],
+            "in_degree":self.dataset[smi_idx]['in_degree'],
+            "edge_input": self.dataset[smi_idx]['edge_input'],
+            "spatial_pos": self.dataset[smi_idx]['spatial_pos'],
         }
 
     def __getitem__(self, index: int):

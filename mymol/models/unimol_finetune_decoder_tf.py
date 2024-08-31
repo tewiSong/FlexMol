@@ -7,7 +7,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from unicore import utils
-from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.modules import LayerNorm, init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
 from typing import Dict, Any, List
@@ -22,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 # @register_model("unimolwodecoder")
-class UniMolModelDecoderTF(nn.Module):
+class UniMolModel(nn.Module):
     @staticmethod
     def add_args(parser):
         """Add model-specific arguments to the parser."""
@@ -160,12 +159,12 @@ class UniMolModelDecoderTF(nn.Module):
         #     self.embed_tokens_3d = nn.Embedding(
         #         self.max_len, args.encoder_embed_dim, self.padding_idx
         #     )
-        # self.embed_tokens_2d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        # )
-        # self.embed_tokens_3d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        #     )
+        self.embed_tokens_2d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
+        )
+        self.embed_tokens_3d = nn.Embedding(
+                self.max_len, args.encoder_embed_dim, self.padding_idx
+            )
         self._num_updates = None
         
         # self.shared_self_attn = TransformerEncoderLayer(embed_dim=args.encoder_embed_dim, attention_heads=args.encoder_attention_heads, ffn_embed_dim=args.encoder_ffn_embed_dim, dropout=args.emb_dropout)
@@ -388,12 +387,106 @@ class UniMolModelDecoderTF(nn.Module):
         
         # x_3d = self.embed_tokens_3d(src_tokens)
         # x_2d = self.embed_tokens_2d(src_tokens)
+
+        if self.args.train_with_3d and self.args.train_with_2d:
+            # x_2d_hat = self.embed_tokens_2d(src_tokens)
+            # x_2d_hat = self.mlp_2d(x_2d_hat)
+            # x_3d_hat = self.embed_tokens_3d(src_tokens)
+            # x_3d_hat = self.mlp_3d(x_3d_hat)
+
+            x_3d = self.atom_feature(src_node_feat, src_distance, '3d')
+            bsz, num_atoms, dim = x_3d.size()
+            
+            def get_dist_features(dist, et):
+                n_node = dist.size(-1) # 19
+                gbf_feature = self.gbf(dist, et)  # torch.Size([4, 19, 19, 128])
+                gbf_result = self.gbf_proj(gbf_feature)  # torch.Size([4, 19, 19, 64])
+                graph_attn_bias = gbf_result
+                graph_attn_bias = graph_attn_bias.permute(0, 3, 1, 2).contiguous()  # torch.Size([4, 64, 19, 19])
+                # 
+                # graph_attn_bias = self.batch_norm(graph_attn_bias)
+                graph_attn_bias = graph_attn_bias.view(-1, n_node, n_node)  # torch.Size([256, 19, 19])
+                return graph_attn_bias
+            graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
+            graph_attn_bias_3d_copy = graph_attn_bias_3d.clone()
+            # graph_attn_bias_3d_copy[graph_attn_bias_3d_copy == float("-inf")] = 0
+
+            # 3d expert forward
+            (
+                encoder_rep_3d,  # torch.Size([4, 19, 512])
+                encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
+                delta_encoder_pair_rep_3d,  #  # torch.Size([4, 19, 19, 64])
+                x_norm_3d,
+                delta_encoder_pair_rep_norm_3d,
+                merged_attn_mask
+            ) = self.encoder_3d(x_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+
+            encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
+
+            x_2d = self.atom_feature(src_node_feat, src_in_degree, '2d')
+            def get_2d_features(edge_input):
+                spatial_pos_ = src_spatial_pos.clone()
+                spatial_pos_[spatial_pos_ == 0] = 1  # set pad to 1
+                # set 1 to 1, x > 1 to x - 1
+                spatial_pos_ = torch.where(spatial_pos_ > 1, spatial_pos_ - 1, spatial_pos_)
+                if self.multi_hop_max_dist > 0:
+                    spatial_pos_ = spatial_pos_.clamp(0, self.multi_hop_max_dist)
+                    edge_input = edge_input[:, :, :, :self.multi_hop_max_dist, :]
+
+                bsz,n_node,_,dist, feature_nums = edge_input.size()
+                edge_input = self.edge_encoder(edge_input).mean(-2) # 4,19,19,dist,128
+
+                max_dist = edge_input.size(-2)
+                edge_input_flat = edge_input.permute(
+                    3, 0, 1, 2, 4).reshape(max_dist, -1, self.num_heads) # torch.Size([11, 1296, 128])
+                edge_input_flat = torch.bmm(edge_input_flat, self.edge_dis_encoder.weight.reshape(
+                    -1, self.num_heads, self.num_heads)[:max_dist, :, :])  # # torch.Size([11, 1296, 128])
+                edge_input = edge_input_flat.reshape(
+                    max_dist, bsz, n_node, n_node, self.num_heads).permute(1, 2, 3, 0, 4)  # torch.Size([4, 18, 18, 11, 128])
+                edge_input = (edge_input.sum(-2) /
+                                (spatial_pos_.float().unsqueeze(-1)))  # torch.Size([4, 18, 18, 128])
+                edge_input = self.spd_proj(edge_input) # # 4,19,19, 64
+                edge_input = edge_input.permute(0, 3, 1, 2)  # 4,64,19,19    
+
+                # 0822
+                spatial_pos_bias = self.spatial_pos_encoder(src_spatial_pos).permute(0, 3, 1, 2)
+
+                return edge_input + spatial_pos_bias
+
+
+
+            # graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
+            graph_attn_bias_2d = get_2d_features(src_edge_input)
+            n_node = graph_attn_bias_2d.size(-1)
+            graph_attn_bias_2d = graph_attn_bias_2d.reshape(-1, n_node, n_node) 
+            graph_attn_bias_2d_copy = graph_attn_bias_2d.clone()
+
+            # 2d expert forward
+            (
+                encoder_rep_2d,  # torch.Size([4, 19, 512])
+                encoder_pair_rep_2d,  # torch.Size([4, 19, 19, 64])
+                delta_encoder_pair_rep_2d,  #  # torch.Size([4, 19, 19, 64])
+                x_norm_2d,
+                delta_encoder_pair_rep_norm_2d,
+                merged_attn_mask,
+            ) = self.encoder_2d(x_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d)
+
+            encoder_pair_rep_2d[encoder_pair_rep_2d == float("-inf")] = 0
+            delta_encoder_pair_rep_2d[delta_encoder_pair_rep_2d == float("-inf")] = 0
+
+            
+           
+            attn_bias = graph_attn_bias_3d_copy + graph_attn_bias_2d_copy
+          
+            mol_rep = encoder_rep_3d + encoder_rep_2d
+        
         
 
 
         if self.args.train_with_3d and not self.args.train_with_2d:
             # 3d only
-            x_2d = self.embed_tokens_2d(src_tokens)
+            x_2d_hat = self.embed_tokens_2d(src_tokens)
+            x_2d_hat = self.mlp_2d(x_2d_hat)
 
             x_3d = self.atom_feature(src_node_feat, src_distance, '3d')
             bsz, num_atoms, dim = x_3d.size()
@@ -431,7 +524,7 @@ class UniMolModelDecoderTF(nn.Module):
                 delta_encoder_pair_rep_3dto2d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_3dto2d,
                 delta_encoder_pair_rep_norm_3dto2d,
-            ) = self.decoder_3dto2d(x_2d, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.decoder_3dto2d(x_2d_hat, encoder_out=encoder_rep_3d, padding_mask=padding_mask, attn_mask=graph_attn_bias_3d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
 
       
@@ -448,7 +541,8 @@ class UniMolModelDecoderTF(nn.Module):
         
         
         if self.args.train_with_2d and not self.args.train_with_3d:
-            x_3d = self.embed_tokens_3d(src_tokens)
+            x_3d_hat = self.embed_tokens_3d(src_tokens)
+            x_3d_hat = self.mlp_3d(x_3d_hat)
             x_2d = self.atom_feature(src_node_feat, src_in_degree, '2d')
             def get_2d_features(edge_input):
                 spatial_pos_ = src_spatial_pos.clone()
@@ -508,7 +602,7 @@ class UniMolModelDecoderTF(nn.Module):
                 delta_encoder_pair_rep_2dto3d,  #  # torch.Size([4, 19, 19, 64])
                 x_norm_2dto3d,
                 delta_encoder_pair_rep_norm_2dto3d,
-            ) = self.decoder_2dto3d(x_3d, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
+            ) = self.decoder_2dto3d(x_3d_hat, encoder_out=encoder_rep_2d, padding_mask=padding_mask, attn_mask=graph_attn_bias_2d_copy, encoder_attn_bias=merged_attn_mask,encoder_padding_mask=None) # graph_attn_bias_3d: torch.Size([4096, 22, 22])
 
 
             x_norm = x_norm_2d
@@ -580,8 +674,8 @@ class UniMolModelDecoderTF(nn.Module):
                 logits,
                 encoder_distance,
                 encoder_coord,
-                x_norm,
-                delta_encoder_pair_rep_norm,
+                x_norm_mm,
+                delta_encoder_pair_rep_norm_mm,
                 encoder_rep_mm,
             )
 

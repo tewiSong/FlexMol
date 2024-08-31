@@ -178,21 +178,20 @@ def main():
         model_state_dict = my_model.state_dict()
         modified_pretrained_params = {}
         for key, value in pretrained_state_dict.items():
-            # 去掉 'model.' 前缀
             new_key = key.replace('model.', '')
             modified_pretrained_params[new_key] = value
 
-        # logging.info(f'pretrained_state_dict: {pretrained_state_dict.keys()}')
+        logging.info(f'pretrained_state_dict: {modified_pretrained_params.keys()}')
 
-        # logging.info(f'finetune_model_state_dict: {model_state_dict.keys()}')
+        logging.info(f'finetune_model_state_dict: {model_state_dict.keys()}')
         
         unmatched_params = set(modified_pretrained_params.keys()) - set(model_state_dict.keys())
         if unmatched_params:
             logging.info(f'finetune param not in pretrained_state_dict: {unmatched_params}')
 
-        # matched_params = {k: v for k, v in modified_pretrained_params.items() if k in model_state_dict}
-        # for k, v in matched_params.items():
-        #     logging.info(f'matched params: {k}, shape: {v.shape}')
+        matched_params = {k: v for k, v in modified_pretrained_params.items() if k in model_state_dict}
+        for k, v in matched_params.items():
+            logging.info(f'matched params: {k}, shape: {v.shape}')
         
         missing_params = set(model_state_dict.keys()) - set(modified_pretrained_params.keys())
         if missing_params:
@@ -225,7 +224,7 @@ def main():
             finetune_loss = FinetuneMSELoss(mean=mean_task, std=std_task, args=cfg.finetune_args)
 
     # Set training configuration
-    if cfg.finetune_args.train_with_2d and cfg.finetune_args.train_with_2d:
+    if cfg.finetune_args.train_with_2d and cfg.finetune_args.train_with_3d:
         lmdb_data_train = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
         lmdb_data_valid = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
         lmdb_data_test = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)

@@ -297,8 +297,8 @@ class UniMolModelwoDecoder(nn.Module):
         # self.decoder_proj_2dto3d = nn.Linear(
         #     args.encoder_embed_dim, args.encoder_embed_dim) 
         # 0824
-        self.encoder_pair_rep_2d_linear = None
-        self.decoder_pair_rep_2dto3d_linear = None
+        # self.encoder_pair_rep_2d_linear = None
+        # self.decoder_pair_rep_2dto3d_linear = None
         
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
