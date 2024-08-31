@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 # @register_model("unimolwodecoder")
-class UniMolModelDecoderAR(nn.Module):
+class UniMolModel(nn.Module):
     @staticmethod
     def add_args(parser):
         """Add model-specific arguments to the parser."""

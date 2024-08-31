@@ -5,16 +5,17 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 from mymol.models import UniMolModel
-from mymol.models import UniMolModelwoDecoder
-from mymol.models import UniMolModelDecoderAR
+# from mymol.models import UniMolModelDecoderTF
+# from mymol.models import UniMolModelDecoderAR
 
 from mymol.finetune import load_dataset
 from mymol.finetune import load_dataset_2d3d
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
+import logging
 
 from pytorch_lightning.callbacks import ModelCheckpoint
 from pytorch_lightning.loggers import TensorBoardLogger
@@ -154,19 +155,53 @@ def main():
         cfg.finetune_args.remove_polar_hydrogen = True
 
 
-    if cfg.finetune_args.train_with_3d and cfg.finetune_args.train_with_2d:
-        my_model = UniMolModel(cfg.finetune_args, dictionary)
-    else:
-        my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
-    logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
-    # checkpoint = torch.load(cfg.finetune_args.model_path)
-    # my_model.load_state_dict(checkpoint['model_state_dict'])
+    # if cfg.finetune_args.train_with_3d and cfg.finetune_args.train_with_2d:
+    #     my_model = UniMolModel(cfg.finetune_args, dictionary)
+    # else:
+    #     my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
+    logger = TensorBoardLogger('tb_logs/finetune', name=cfg.finetune_args.task_name)
+    cfg.finetune_args.log_path = f'logs/finetune/{cfg.finetune_args.task_name}/version_{logger.version}'
+    os.makedirs(cfg.finetune_args.log_path, exist_ok=True)
+    logging.basicConfig(filename=cfg.finetune_args.log_path+'/finetune.log', level=logging.INFO)
 
-    pretrained_state_dict = torch.load(cfg.finetune_args.model_path)
-    model_state_dict = my_model.state_dict()
-    matched_state_dict = {k: v for k, v in pretrained_state_dict.items() if k in model_state_dict and v.size() == model_state_dict[k].size()}
-    model_state_dict.update(matched_state_dict)
-    my_model.load_state_dict(model_state_dict)
+    my_model = UniMolModel(cfg.finetune_args, dictionary)
+    logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
+
+
+    
+    # model_state_dict = my_model.state_dict()
+    # matched_state_dict = {k: v for k, v in pretrained_state_dict.items() if k in model_state_dict and v.size() == model_state_dict[k].size()}
+    # model_state_dict.update(matched_state_dict)
+    # my_model.load_state_dict(model_state_dict)
+    try:
+        pretrained_state_dict = torch.load(cfg.finetune_args.model_path)['state_dict']
+        model_state_dict = my_model.state_dict()
+        modified_pretrained_params = {}
+        for key, value in pretrained_state_dict.items():
+            # 去掉 'model.' 前缀
+            new_key = key.replace('model.', '')
+            modified_pretrained_params[new_key] = value
+
+        # logging.info(f'pretrained_state_dict: {pretrained_state_dict.keys()}')
+
+        # logging.info(f'finetune_model_state_dict: {model_state_dict.keys()}')
+        
+        unmatched_params = set(modified_pretrained_params.keys()) - set(model_state_dict.keys())
+        if unmatched_params:
+            logging.info(f'finetune param not in pretrained_state_dict: {unmatched_params}')
+
+        # matched_params = {k: v for k, v in modified_pretrained_params.items() if k in model_state_dict}
+        # for k, v in matched_params.items():
+        #     logging.info(f'matched params: {k}, shape: {v.shape}')
+        
+        missing_params = set(model_state_dict.keys()) - set(modified_pretrained_params.keys())
+        if missing_params:
+            logging.info(f'pretrained_state_dict param not in finetune_dict: {missing_params}')
+
+        # 加载状态字典
+        my_model.load_state_dict(modified_pretrained_params, strict=False)
+    except Exception as e:
+        logging.error(f'Error when loading pretrain model: {e}')
 
     classification_task = ['bbbp', 'bace', 'hiv', 'clintox', 'tox21', 'toxcast', 'sider', 'hiv', 'pcba',  'muv']
     regression_task = ['qm7dft', 'qm8dft','qm9dft', 'esol','freesolv','lipo']
@@ -205,8 +240,7 @@ def main():
 
      
 
-    logger = TensorBoardLogger('tb_logs/finetune', name=cfg.finetune_args.task_name)
-    cfg.finetune_args.log_path = f'log/version_{logger.version}/{cfg.finetune_args.task_name}'
+    
 
     lr_monitor = LearningRateMonitor(logging_interval='step')
     if cfg.finetune_args.task_name in classification_task:
@@ -237,12 +271,12 @@ def main():
         )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
-            accelerator='cpu',
+            accelerator='gpu',
             callbacks=[checkpoint_callback, lr_monitor],
             val_check_interval=cfg.finetune_args.val_check_interval,
             logger=logger,
             # strategy="ddp"
-            gpus=0,  # 使用单个GPU
+            gpus=1,  # 使用单个GPU
             num_nodes=1,
         )
     
