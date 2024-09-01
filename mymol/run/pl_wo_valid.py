@@ -1,5 +1,5 @@
 import pytorch_lightning as pl
-from torch.optim import Adam
+from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.run import collate_with2d_fn
 import torch
@@ -98,7 +98,7 @@ class MyLightningWOValidModule(pl.LightningModule):
     def configure_optimizers(self):
         # return Adam(self.parameters(), lr=self.lr)
         
-        optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
+        optimizer = AdamW(filter(lambda p: p.requires_grad, self.model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
                       weight_decay=0.0001,

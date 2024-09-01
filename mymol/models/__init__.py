@@ -5,5 +5,5 @@ from .transformer_decoder_layer import TransformerDecoderLayer
 # from .unimol_finetune_wo_decoder import UniMolModelwoDecoder
 # from .unimol_finetue_decoder_ar import UniMolModel
 # from .unimol_origin import UniMolModel
-# from .unimol import UniMolModel
-from .unimol_finetune_decoder_tf import UniMolModel
+from .unimol import UniMolModel
+# from .unimol_finetune_decoder_tf import UniMolModel

@@ -168,11 +168,7 @@ def main():
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
 
 
-    
-    # model_state_dict = my_model.state_dict()
-    # matched_state_dict = {k: v for k, v in pretrained_state_dict.items() if k in model_state_dict and v.size() == model_state_dict[k].size()}
-    # model_state_dict.update(matched_state_dict)
-    # my_model.load_state_dict(model_state_dict)
+
     try:
         pretrained_state_dict = torch.load(cfg.finetune_args.model_path)['state_dict']
         model_state_dict = my_model.state_dict()

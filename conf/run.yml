@@ -24,14 +24,14 @@ pretrain_args:
   batch_size: 64
   eval_batch_size: 64
   encoder_pair_ffn_embed_dim: 128
-  lr: 0.00005
+  lr: 0.00003
   power: 1.0
   do_train: True
   do_valid: False
   save_steps: 1000
   warm_up_steps: 200000
   cooldown_rate: 1.4
-  temperature: 0.5
+  temperature: 0.2
   cs_loss: 2.0
   rec_loss: 1.5
   nf_loss: 10
@@ -67,14 +67,14 @@ finetune_args:
   max_atoms: 256
   multi_hop_max_dist: 100
   model_path: tb_logs/pcqm/version_154/checkpoints/best-checkpoint.ckpt
-  task_name: qm8dft
-  train_with_2d: True
+  task_name: qm9dft
+  train_with_2d: False
   train_with_3d: True
-  num_classes: 12
+  num_classes: 3
   conf_size: 11
-  batch_size: 32
+  batch_size: 128
   learning_rate: 0.0001
-  val_check_interval: 400
+  val_check_interval: 500
   epoch: 40
   dropout: 0.0
   device: cuda

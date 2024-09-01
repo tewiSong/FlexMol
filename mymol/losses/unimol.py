@@ -172,7 +172,10 @@ class UniMolLoss(nn.Module):
             # labels = torch.zeros(batch_size * num_atoms, dtype=torch.long).to(encoder_rep_2d.device)
             # loss_cs = F.cross_entropy(negative_sim, labels, reduction='mean')
             
-            cl_loss = dual_CL(encoder_rep_2d.mean(1), encoder_rep_3d.mean(1), self.args.temperature)
+            # cl_loss = dual_CL(encoder_rep_2d.mean(1), encoder_rep_3d.mean(1), self.args.temperature)
+            encoder_rep_2d_cl = encoder_rep_2d.reshape(-1,encoder_rep_2d.size(-1))
+            encoder_rep_3d_cl = encoder_rep_3d.reshape(-1,encoder_rep_3d.size(-1))
+            cl_loss = dual_CL(encoder_rep_2d_cl, encoder_rep_3d_cl, self.args.temperature)
 
             loss = loss + self.args.cs_loss * cl_loss
             logging_output["cs_loss"] = cl_loss.data
