@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -175,7 +175,21 @@ def main():
         modified_pretrained_params = {}
         for key, value in pretrained_state_dict.items():
             new_key = key.replace('model.', '')
+            # new_key = new_key.replace('mlp_2d.model.', 'mlp_2d.')
+            # new_key = new_key.replace('mlp_3d.model.', 'mlp_3d.')
+            new_key = new_key.replace('mlp_2d.', 'mlp_2d.model.')
+            new_key = new_key.replace('mlp_3d.', 'mlp_3d.model.')   
             modified_pretrained_params[new_key] = value
+            # logging.info(f"原始: {key} -> 修改后: {new_key}")
+        
+        # modified_pretrained_params_finetune = {}
+        # for key, value in model_state_dict.items():
+        #     new_key = key.replace('mlp_2d.model.', 'mlp_2d.')
+        #     new_key = new_key.replace('mlp_3d.model.', 'mlp_3d.')
+        #     modified_pretrained_params_finetune[new_key] = value
+        #     logging.info(f"origin: {key} -> modfied: {new_key}")
+
+
 
         logging.info(f'pretrained_state_dict: {modified_pretrained_params.keys()}')
 

@@ -31,10 +31,10 @@ class ConformerSampleDataset(BaseWrapperDataset):
         return {"atoms": atoms, 
                 "coordinates": coordinates.astype(np.float32),
                 #
-                "node_feat":self.dataset[index]['x'],
-                "in_degree":self.dataset[index]['in_degree'],
-                "edge_input": self.dataset[index]['edge_input'],
-                "spatial_pos": self.dataset[index]['spatial_pos'],
+                # "node_feat":self.dataset[index]['x'],
+                # "in_degree":self.dataset[index]['in_degree'],
+                # "edge_input": self.dataset[index]['edge_input'],
+                # "spatial_pos": self.dataset[index]['spatial_pos'],
                 }
 
     def __getitem__(self, index: int):
