@@ -86,10 +86,10 @@ class MyLightningWOValidModule(pl.LightningModule):
                 param.requires_grad = False
 
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=False, prog_bar=True, logger=True)
-        self.log('stp_loss_smooth_l1', logging_output['masked_stp_loss'], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        self.log('node_feat_loss', logging_output['node_feat_loss'], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('stp_loss_smooth_l1', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('node_feat_loss', logging_output['node_feat_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         
         
         return loss

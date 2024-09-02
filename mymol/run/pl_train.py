@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
 import yaml
 import random
 
@@ -15,6 +15,7 @@ from unicore.data import Dictionary
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
 from pytorch_lightning.callbacks import LearningRateMonitor
+import torch
 
 
 
@@ -29,32 +30,7 @@ class SaveConfigCallback(Callback):
         with open('conf/run,yml', "w") as file:
             yaml.safe_dump(config, file)
 
-def set_logger(args):
-    """
-    Write logs to checkpoint and console
-    """
-    if args.do_train:
-        log_file = os.path.join(args.log_path or args.init_checkpoint, 'train.log')
-    else:
-        log_file = os.path.join(args.log_path or args.init_checkpoint, 'test.log')
 
-    logging.basicConfig(
-        format='%(asctime)s %(levelname)-8s %(message)s',
-        level=logging.INFO,
-        datefmt='%Y-%m-%d %H:%M:%S',
-        filename=log_file,
-        filemode='w+'
-    )
-    console = logging.StreamHandler()
-    console.setLevel(logging.INFO)
-    formatter = logging.Formatter('%(asctime)s %(levelname)-8s %(message)s')
-    console.setFormatter(formatter)
-    logging.getLogger('').addHandler(console)
-
-
-
-def count_parameters(model):
-    return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
 def main():
@@ -97,6 +73,54 @@ def main():
     # my_model.encoder_3d.state_dict().update(matched_state_dict)
     # my_model.encoder_3d.load_state_dict(my_model.encoder_3d.state_dict())
 
+    logger = TensorBoardLogger('tb_logs', name=cfg.pretrain_args.dataset_name)
+    cfg.pretrain_args.log_path = f'logs/pretrain/{cfg.pretrain_args.dataset_name}/version_{logger.version}'
+    os.makedirs(cfg.pretrain_args.log_path, exist_ok=True)
+    logging.basicConfig(filename=cfg.pretrain_args.log_path+'/pretrain.log', level=logging.INFO)
+
+
+    
+
+    try:
+        logging.info('Loading model parameters %s...' % cfg.pretrain_args.init_2d_expert_path)
+        state_dict_2d_expert = torch.load(cfg.pretrain_args.init_2d_expert_path)['state_dict']
+        model_state_dict = my_model.state_dict()
+        modified_2d_expert_params = {}
+        for key, value in state_dict_2d_expert.items():
+            new_key = key.replace('model.', '')
+            modified_2d_expert_params[new_key] = value
+        logging.info(f'2d_param_keys: {modified_2d_expert_params.keys()}')
+
+        logging.info(f'encoder_2d_keys: {model_state_dict.keys()}')
+
+        # matched_params = {k: v for k, v in modified_2d_expert_params.items() if k in model_state_dict}
+        matched_params = {k: v for k, v in modified_2d_expert_params.items() if k in model_state_dict and v.size() == model_state_dict[k].size()}
+        for k, v in matched_params.items():
+            logging.info(f'matched params: {k}, shape: {v.shape}')
+        
+        my_model.encoder_2d.state_dict().update(matched_params)
+    except Exception as e:
+        logging.error(f'Error when loading 2d model: {e}')
+
+    try:
+        logging.info('Loading model parameters %s...' % cfg.pretrain_args.init_3d_expert_path)
+        state_dict_3d_expert = torch.load(cfg.pretrain_args.init_3d_expert_path)['state_dict']
+        model_state_dict = my_model.state_dict()
+        modified_3d_expert_params = {}
+        for key, value in state_dict_3d_expert.items():
+            new_key = key.replace('model.', '')
+            modified_3d_expert_params[new_key] = value
+
+        # matched_params = {k: v for k, v in modified_2d_expert_params.items() if k in model_state_dict}
+        matched_params = {k: v for k, v in modified_3d_expert_params.items() if k in model_state_dict and v.size() == model_state_dict[k].size()}
+        for k, v in matched_params.items():
+            logging.info(f'matched params: {k}, shape: {v.shape}')
+        
+        my_model.encoder_3d.state_dict().update(matched_params)
+    except Exception as e:
+        logging.error(f'Error when loading 3d model: {e}')
+
+
     if cfg.pretrain_args.dataset_name == 'unimol':
         lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
         lmdb_data_valid = load_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_args)
@@ -108,11 +132,6 @@ def main():
 
         
 
-    logging.info(f'[Training] Seed: {seed}')
-    logging.info('Model Parameter Configuration:')
-    for name, param in my_model.named_parameters():
-        logging.info('my_model %s: %s, require_grad = %s' % (name, str(param.size()), str(param.requires_grad)))
-    logging.info('#Parameters: %s' % count_parameters(my_model))
 
     
 
@@ -140,9 +159,9 @@ def main():
         )
 
     else:
-        logger = TensorBoardLogger('tb_logs', name=cfg.pretrain_args.dataset_name)
+        
         cfg.pretrain_args.log_path = f'log/version_{logger.version}/{cfg.pretrain_args.dataset_name}'
-        set_logger(cfg.pretrain_args)
+        # set_logger(cfg.pretrain_args)
         lr_monitor = LearningRateMonitor(logging_interval='step')
         # config_callback = SaveConfigCallback()
         if cfg.pretrain_args.dataset_name == 'unimol':
