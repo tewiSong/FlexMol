@@ -891,6 +891,8 @@ class AtomFeature(nn.Module):
             dist_sum_embddding = self.dist_sum_encoder(dist_sum_feature)
             if src_node_feat is not None:
                 node_feature = self.atom_encoder(src_node_feat).sum(dim=-2) 
+                if node_feature.size(1) != dist_sum_embddding.size(1):
+                    node_feature = node_feature.narrow(1, 0, dist_sum_embddding.size(1))
                 node_feature = node_feature + dist_sum_embddding
             else:
                 node_feature = dist_sum_embddding

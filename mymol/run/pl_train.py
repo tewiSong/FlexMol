@@ -31,7 +31,24 @@ class SaveConfigCallback(Callback):
             yaml.safe_dump(config, file)
 
 
+class CustomModelCheckpoint(Callback):
+    def __init__(self, save_every_epoch_after=8):
+        super().__init__()
+        self.save_every_epoch_after = save_every_epoch_after
+        self.best_train_loss = float('inf')
 
+    def on_epoch_end(self, trainer, pl_module):
+        epoch = trainer.current_epoch
+        if epoch >= self.save_every_epoch_after:
+            trainer.save_checkpoint(f"model_epoch_{epoch}.ckpt")
+
+        if pl_module.trainer.sanity_checking:
+            return
+
+        train_loss = trainer.callback_metrics['train_loss'].item()
+        if train_loss < self.best_train_loss:
+            self.best_train_loss = train_loss
+            trainer.save_checkpoint("best_train_loss_model.ckpt")
 
 def main():
     seed = random.randint(0, 1000000)
@@ -183,13 +200,14 @@ def main():
                 strategy="ddp"
             )
         elif cfg.pretrain_args.dataset_name == 'pcqm':
-            checkpoint_callback = ModelCheckpoint(
-                monitor='train_loss',
-                mode='min',
-                save_top_k=1,
-                verbose=True,
-                filename='best-checkpoint'
-            )
+            # checkpoint_callback = ModelCheckpoint(
+            #     monitor='train_loss',
+            #     mode='min',
+            #     save_top_k=1,
+            #     verbose=True,
+            #     filename='best-checkpoint'
+            # )
+            checkpoint_callback = CustomModelCheckpoint(save_every_epoch_after=8)
             trainer = pl.Trainer(
                 max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,

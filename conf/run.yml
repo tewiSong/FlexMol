@@ -66,15 +66,15 @@ finetune_args:
   mode: train
   max_atoms: 256
   multi_hop_max_dist: 100
-  model_path: tb_logs/pcqm/version_154/checkpoints/best-checkpoint.ckpt
-  task_name: qm8dft
+  model_path: tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  task_name: lipo
   train_with_2d: False
   train_with_3d: True
-  num_classes: 12
+  num_classes: 1
   conf_size: 11
-  batch_size: 32
+  batch_size: 8
   learning_rate: 0.0001
-  val_check_interval: 400
-  epoch: 40
-  dropout: 0.0
+  val_check_interval: 50
+  epoch: 80
+  dropout: 0.1
   device: cuda

@@ -78,23 +78,23 @@ class FinetuneMSELoss(nn.Module):
         return loss
 
     @staticmethod
-    def reduce_metrics(logging_outputs, split="valid") -> None:
+    def reduce_metrics(logging_outputs, split="valid",conf_size=11) -> None:
         """Aggregate logging outputs from data parallel training."""
-        loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-        sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
+        # loss_sum = sum(log['loss'] for log in logging_outputs)
+        sample_size = sum(log['sample_size'] for log in logging_outputs)
         # we divide by log(2) to convert the loss from base e to base 2
-        metrics.log_scalar(
-            "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-        )
+        # metrics.log_scalar(
+        #     "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
+        # )
         if "valid" in split or "test" in split:
-            predicts = torch.cat([log.get("predict") for log in logging_outputs], dim=0)
+            predicts = torch.cat([log['predict'] for log in logging_outputs], dim=0)
             if predicts.size(-1) == 1:
                 # single label regression task, add aggregate acc and loss score
                 targets = torch.cat(
-                    [log.get("target", 0) for log in logging_outputs], dim=0
+                    [log['target'] for log in logging_outputs], dim=0
                 )
                 smi_list = [
-                    item for log in logging_outputs for item in log.get("smi_name")
+                    item for log in logging_outputs for item in log['smi_name']
                 ]
                 df = pd.DataFrame(
                     {
@@ -109,14 +109,14 @@ class FinetuneMSELoss(nn.Module):
                 agg_mae = np.abs(df["predict"] - df["target"]).mean()
                 agg_mse = ((df["predict"] - df["target"]) ** 2).mean()
 
-                metrics.log_scalar(f"{split}_mae", mae, sample_size, round=3)
-                metrics.log_scalar(f"{split}_mse", mse, sample_size, round=3)
-                metrics.log_scalar(f"{split}_agg_mae", agg_mae, sample_size, round=3)
-                metrics.log_scalar(f"{split}_agg_mse", agg_mse, sample_size, round=3)
-                metrics.log_scalar(
-                    f"{split}_agg_rmse", np.sqrt(agg_mse), sample_size, round=4
-                )
-
+                # metrics.log_scalar(f"{split}_mae", mae, sample_size, round=3)
+                # metrics.log_scalar(f"{split}_mse", mse, sample_size, round=3)
+                # metrics.log_scalar(f"{split}_agg_mae", agg_mae, sample_size, round=3)
+                # metrics.log_scalar(f"{split}_agg_mse", agg_mse, sample_size, round=3)
+                # metrics.log_scalar(
+                #     f"{split}_agg_rmse", np.sqrt(agg_mse), sample_size, round=4
+                # )
+                return agg_mse
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
         """
