@@ -37,6 +37,7 @@ from mymol.data.tta_dataset import TTADataset
 from mymol.data import *
 import lmdb
 import pickle
+from torch.utils.data import Dataset
 
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
@@ -46,6 +47,25 @@ import torch
 from typing import List, NamedTuple
 from mymol.run import Cfg
 from mymol.data import PickleDataset
+
+
+# class RawLabelDataset(Dataset):
+#     def __init__(self, labels):
+#         super().__init__()
+#         self.labels = labels
+    
+#     # @lru_cache(maxsize=16)
+#     def __getitem__(self, index):
+#         self.labels[index] = tuple(x + 1 for x in self.labels[index])
+#         return self.labels[index]
+
+#     def __len__(self):
+#         return len(self.labels)
+
+#     def collater(self, samples):
+#         return torch.tensor(samples)
+
+
 
     
 def collate_tokens_2d(
@@ -141,9 +161,9 @@ def load_dataset(dictionary, task, split, args):
         tgt_dataset = KeyDataset(dataset, "target")
         smi_dataset = KeyDataset(dataset, "smi")
 
-        dataset = AtomTypeDataset(dataset, dataset)
-        tgt_dataset = KeyDataset(dataset, "target")
-        smi_dataset = KeyDataset(dataset, "smi")
+        # dataset = AtomTypeDataset(dataset, dataset)
+        # tgt_dataset = KeyDataset(dataset, "target")
+        # smi_dataset = KeyDataset(dataset, "smi")
 
     dataset = RemoveHydrogenDataset(
         dataset,

@@ -116,7 +116,7 @@ class FinetuneMSELoss(nn.Module):
                 # metrics.log_scalar(
                 #     f"{split}_agg_rmse", np.sqrt(agg_mse), sample_size, round=4
                 # )
-                return agg_mse
+                return np.sqrt(agg_mse)
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
         """

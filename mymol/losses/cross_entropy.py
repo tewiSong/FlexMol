@@ -257,7 +257,9 @@ class MultiTaskBCELoss(nn.Module):
 
     def compute_loss(self, net_output, sample, reduce=True, is_valid=None):
         pred = net_output[is_valid].float()
+       
         targets = sample["target"]["finetune_target"][is_valid].float()
+        # targets = targets + 1.0
         loss = F.binary_cross_entropy_with_logits(
             pred,
             targets,

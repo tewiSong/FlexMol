@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -21,7 +21,7 @@ from pytorch_lightning.callbacks import ModelCheckpoint
 from pytorch_lightning.loggers import TensorBoardLogger
 from pytorch_lightning.callbacks import LearningRateMonitor
 from mymol.losses import FinetuneSmoothMAELoss, FinetuneMSELoss, FinetuneCrossEntropyLoss, MultiTaskBCELoss
-
+from peft import LoraConfig, get_peft_model
 
 # import multiprocessing as mp
 # mp.set_start_method("fork")
@@ -155,10 +155,7 @@ def main():
         cfg.finetune_args.remove_polar_hydrogen = True
 
 
-    # if cfg.finetune_args.train_with_3d and cfg.finetune_args.train_with_2d:
-    #     my_model = UniMolModel(cfg.finetune_args, dictionary)
-    # else:
-    #     my_model = UniMolModelDecoderAR(cfg.finetune_args, dictionary)
+
     logger = TensorBoardLogger('tb_logs/finetune', name=cfg.finetune_args.task_name)
     cfg.finetune_args.log_path = f'logs/finetune/{cfg.finetune_args.task_name}/version_{logger.version}'
     os.makedirs(cfg.finetune_args.log_path, exist_ok=True)
@@ -166,6 +163,9 @@ def main():
 
     my_model = UniMolModel(cfg.finetune_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
+
+    classification_task = ['bbbp', 'bace', 'clintox', 'tox21', 'toxcast', 'sider', 'hiv', 'pcba',  'muv']
+    regression_task = ['qm7dft', 'qm8dft','qm9dft', 'esol','freesolv','lipo']
 
 
 
@@ -212,14 +212,59 @@ def main():
     except Exception as e:
         logging.error(f'Error when loading pretrain model: {e}')
 
-    classification_task = ['bbbp', 'bace', 'hiv', 'clintox', 'tox21', 'toxcast', 'sider', 'hiv', 'pcba',  'muv']
-    regression_task = ['qm7dft', 'qm8dft','qm9dft', 'esol','freesolv','lipo']
+    # for name, param in my_model.named_parameters():
+    #     if "decoder_2dto3d" in name:
+    #         param.requires_grad = False
+
+     # ############### Lora ####################### #
+    if cfg.finetune_args.task_name in classification_task:
+        lora_task_type = 'classification'
+    else:
+        lora_task_type = 'regression'
+
+    lora_config = LoraConfig(
+        r=32,  # Low-rank size
+        lora_alpha=64,  # LoRA scaling factor
+        target_modules=["q_proj", "k_proj", "v_proj", "out_proj"],
+        # target_modules=["q_proj", "k_proj", "v_proj", "fc"],
+        lora_dropout=0.1,  # Dropout during fine-tuning
+        bias="none",
+        task_type = lora_task_type
+    )
+
+    lora_model = get_peft_model(my_model, lora_config)
+
+    for name, param in lora_model.named_parameters():
+        if "classification_heads" or "mlp_2d" in name:
+            param.requires_grad = True
+        if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_A.default.weight':
+            param.requires_grad = False
+        if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_B.default.weight':
+            param.requires_grad = False
+        if "decoder_2dto3d" in name:
+            param.requires_grad = False
+
+
+
+    for name, param in lora_model.named_parameters():
+        if param.requires_grad:
+            logging.info(f"Trainable parameter: {name}")
+
+    frozen_params = []
+    for param in lora_model.parameters():
+        if not param.requires_grad: 
+            frozen_params.append(name)
+
+    # # 打印被冻结的参数
+    # logging.info("冻结的参数如下：")
+    # for param in frozen_params:
+    #     print(param)
 
 
     if cfg.finetune_args.task_name in ['bbbp', 'bace', 'hiv']:
         finetune_loss = FinetuneCrossEntropyLoss()
 
-    elif cfg.finetune_args.task_name in ['clintox', 'tox21', 'toxcast', 'sider', 'hiv', 'pcba',  'muv']:
+    elif cfg.finetune_args.task_name in ['clintox', 'tox21', 'toxcast', 'sider', 'pcba',  'muv']:
             finetune_loss = MultiTaskBCELoss(cfg.finetune_args)
     else:
 
@@ -245,8 +290,8 @@ def main():
         lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
      
 
-    lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
-
+    lightning_module = FinetuneLightningModule(lora_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
+    # lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
      
 
     
@@ -269,6 +314,7 @@ def main():
             # strategy="ddp",
             gpus=1,  # 使用单个GPU
             num_nodes=1,
+            gradient_clip_val=1.0,
         )
     else:
         checkpoint_callback = ModelCheckpoint(
@@ -287,6 +333,7 @@ def main():
             # strategy="ddp"
             gpus=1,  # 使用单个GPU
             num_nodes=1,
+            gradient_clip_val=1.0
         )
     
     

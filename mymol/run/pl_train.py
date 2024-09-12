@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3" 
 import yaml
 import random
 
@@ -37,7 +37,7 @@ class CustomModelCheckpoint(Callback):
         self.save_every_epoch_after = save_every_epoch_after
         self.best_train_loss = float('inf')
 
-    def on_epoch_end(self, trainer, pl_module):
+    def on_train_epoch_end(self, trainer, pl_module):
         epoch = trainer.current_epoch
         if epoch >= self.save_every_epoch_after:
             trainer.save_checkpoint(f"model_epoch_{epoch}.ckpt")
@@ -217,7 +217,7 @@ def main():
                 callbacks=[checkpoint_callback, lr_monitor],
                 logger=logger,
                 strategy="ddp",
-                gpus=2,
+                gpus=4,
                 num_nodes=1
             )
 

@@ -1,5 +1,5 @@
 import pytorch_lightning as pl
-from torch.optim import Adam
+from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
 from .load_data_finetune_2d3d import collate_fn_2d3d
@@ -114,7 +114,7 @@ class FinetuneLightningModule(pl.LightningModule):
         train_loader = self.train_dataloader()
         num_batches = len(train_loader)
         max_iters = num_batches * self.epochs
-        optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
+        optimizer = AdamW(filter(lambda p: p.requires_grad, self.model.parameters()), 
                       betas=(0.9, 0.99), 
                       eps=1e-6,
                       weight_decay=0.0001,
@@ -122,7 +122,7 @@ class FinetuneLightningModule(pl.LightningModule):
         scheduler = PolynomialDecayLR(
             optimizer, 
             max_iters=max_iters, 
-            end_learning_rate=0.000001, 
+            end_learning_rate=0.0000001, 
             power=self.power
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]

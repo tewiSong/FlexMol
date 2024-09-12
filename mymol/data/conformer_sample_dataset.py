@@ -137,5 +137,3 @@ class ConformerSampleConfGV2Dataset(BaseWrapperDataset):
 
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)
-
-

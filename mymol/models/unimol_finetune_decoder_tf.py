@@ -150,15 +150,6 @@ class UniMolModel(nn.Module):
             hidden_dim=args.encoder_embed_dim
         )
         
-        # if not args.train_with_2d:
-        #     # train with
-        #     self.embed_tokens_2d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        # )
-        # if not args.train_with_3d:
-        #     self.embed_tokens_3d = nn.Embedding(
-        #         self.max_len, args.encoder_embed_dim, self.padding_idx
-        #     )
         self.embed_tokens_2d = nn.Embedding(
                 self.max_len, args.encoder_embed_dim, self.padding_idx
         )
@@ -264,42 +255,7 @@ class UniMolModel(nn.Module):
         hidden_sizes = [args.encoder_embed_dim, args.encoder_embed_dim//2, args.encoder_embed_dim]  
         self.mlp_2d = MLP(args.encoder_embed_dim, hidden_sizes, args.encoder_embed_dim)
         self.mlp_3d = MLP(args.encoder_embed_dim, hidden_sizes, args.encoder_embed_dim)        
-        # 
-        # self.encoder_2d.load_state_dict(torch.load(args.init_2d_expert_path))
-        # self.encoder_3d.load_state_dict(torch.load(args.init_3d_expert_path)) 
-        
-        
-        
-        # for i, layer in enumerate(self.shared_self_attn.layers):
-        #     layer.self_attn.in_proj.weight = self.encoder_3d.layers.i.self_attn.in_proj.weight
-        #     layer.self_attn.in_proj.bias = self.encoder_3d.layers.i.self_attn.in_proj.bias
-        #     layer.self_attn.out_proj.weight = self.encoder_3d.layers.i.self_attn.out_proj.weight
-        #     layer.self_attn.out_proj.bias = self.encoder_3d.layers.i.self_attn.out_proj.bias
-
-
-        # for i, layer in enumerate(self.encoder_2d.layers):
-        #     layer.self_attn.in_proj.weight = self.encoder_3d.layers[i].self_attn.in_proj.weight
-        #     layer.self_attn.in_proj.bias = self.encoder_3d.layers[i].self_attn.in_proj.bias
-        #     layer.self_attn.out_proj.weight = self.encoder_3d.layers[i].self_attn.out_proj.weight
-        #     layer.self_attn.out_proj.bias = self.encoder_3d.layers[i].self_attn.out_proj.bias
-
-        # for i, layer in enumerate(self.decoder_2dto3d.layers):
-        #     layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers[i].self_attn.in_proj.weight
-        #     layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers[i].self_attn.in_proj.bias
-        #     layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers[i].self_attn.out_proj.weight
-        #     layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers[i].self_attn.out_proj.bias
-
-        # self.encoder_2d.layers.self_attn = self.encoder_3d.layers.self_attn
-
-
-        # self.decoder_proj_3dto2d = nn.Linear(
-        #     args.encoder_embed_dim, args.encoder_embed_dim)   
-        
-        # self.decoder_proj_2dto3d = nn.Linear(
-        #     args.encoder_embed_dim, args.encoder_embed_dim) 
-        # 0824
-        # self.encoder_pair_rep_2d_linear = None
-        # self.decoder_pair_rep_2dto3d_linear = None
+  
         
         if args.masked_token_loss > 0:
             self.lm_head = MaskLMHead(
@@ -321,13 +277,13 @@ class UniMolModel(nn.Module):
             # self.adj_feature_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
             self.spd_proj = NonLinearHead( K, args.encoder_attention_heads, args.activation_fn)
             self.multi_hop_max_dist = args.multi_hop_max_dist
-            self.edge_encoder = nn.Embedding(128 , K, padding_idx=0)
+            self.edge_encoder = nn.Embedding(512 , K, padding_idx=0)
             init.xavier_uniform_(self.edge_encoder.weight)
             # 0822
             num_spatial = 512
             self.spatial_pos_encoder = nn.Embedding(num_spatial, args.encoder_attention_heads, padding_idx=0)
             init.xavier_uniform_(self.spatial_pos_encoder.weight)
-            self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
+            self.edge_dis_encoder = nn.Embedding(512 * K * K, 1)
             init.xavier_uniform_(self.edge_dis_encoder.weight)
 
         if self.args.train_with_3d:
@@ -384,15 +340,8 @@ class UniMolModel(nn.Module):
         padding_mask = src_tokens.eq(self.padding_idx)
         if not padding_mask.any():
             padding_mask = None
-        
-        # x_3d = self.embed_tokens_3d(src_tokens)
-        # x_2d = self.embed_tokens_2d(src_tokens)
 
         if self.args.train_with_3d and self.args.train_with_2d:
-            # x_2d_hat = self.embed_tokens_2d(src_tokens)
-            # x_2d_hat = self.mlp_2d(x_2d_hat)
-            # x_3d_hat = self.embed_tokens_3d(src_tokens)
-            # x_3d_hat = self.mlp_3d(x_3d_hat)
 
             x_3d = self.atom_feature(src_node_feat, src_distance, '3d')
             bsz, num_atoms, dim = x_3d.size()
@@ -409,9 +358,7 @@ class UniMolModel(nn.Module):
                 return graph_attn_bias
             graph_attn_bias_3d = get_dist_features(src_distance, src_edge_type) # bz=4, src_distance=src_edge_type.shape=torch.Size([4, 19, 19])
             graph_attn_bias_3d_copy = graph_attn_bias_3d.clone()
-            # graph_attn_bias_3d_copy[graph_attn_bias_3d_copy == float("-inf")] = 0
 
-            # 3d expert forward
             (
                 encoder_rep_3d,  # torch.Size([4, 19, 512])
                 encoder_pair_rep_3d,  # torch.Size([4, 19, 19, 64])
@@ -424,6 +371,7 @@ class UniMolModel(nn.Module):
             encoder_pair_rep_3d[encoder_pair_rep_3d == float("-inf")] = 0
 
             x_2d = self.atom_feature(src_node_feat, src_in_degree, '2d')
+
             def get_2d_features(edge_input):
                 spatial_pos_ = src_spatial_pos.clone()
                 spatial_pos_[spatial_pos_ == 0] = 1  # set pad to 1
@@ -453,9 +401,6 @@ class UniMolModel(nn.Module):
 
                 return edge_input + spatial_pos_bias
 
-
-
-            # graph_attn_bias_2d = get_2d_features(src_edge_input) + get_2d_adj_features(src_adj_feat)
             graph_attn_bias_2d = get_2d_features(src_edge_input)
             n_node = graph_attn_bias_2d.size(-1)
             graph_attn_bias_2d = graph_attn_bias_2d.reshape(-1, n_node, n_node) 
@@ -481,8 +426,6 @@ class UniMolModel(nn.Module):
             mol_rep = encoder_rep_3d + encoder_rep_2d
         
         
-
-
         if self.args.train_with_3d and not self.args.train_with_2d:
             # 3d only
             x_2d_hat = self.embed_tokens_2d(src_tokens)
@@ -661,8 +604,6 @@ class UniMolModel(nn.Module):
                 encoder_stp = self.stp_head(encoder_pair_rep)
 
            
-
-
 
         if classification_head_name is not None:
             logits = self.classification_heads[classification_head_name](encoder_rep_mm)

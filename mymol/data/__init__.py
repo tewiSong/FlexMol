@@ -26,7 +26,7 @@ from .distance_dataset import (
     CrossDistanceDataset,
 )
 from .conformer_sample_dataset import (
-    ConformerSampleDataset,
+    ConformerSampleDataset,ConformerSampleConfGDataset, ConformerSampleConfGV2Dataset
 )
 from .mask_points_dataset import MaskPointsDataset
 from .coord_pad_dataset import RightPadDatasetCoord, RightPadDatasetCross2D
@@ -51,4 +51,6 @@ __all__ = ['KeyDataset',
     'TTADataset',
     'PickleDataset',
     'PadEdgeInputDataset',
+    'ConformerSampleConfGDataset',
+    'ConformerSampleConfGV2Dataset',
     'PadSTPDataset']

@@ -15,13 +15,13 @@ pretrain_args:
   masked_coord_loss: 5
   masked_dist_loss: 10
   masked_stp_loss: 2
-  x_norm_loss: 0.2
-  delta_pair_repr_norm_loss: 0.2
+  x_norm_loss: 0.3
+  delta_pair_repr_norm_loss: 0.3
   mask_prob: 0.15
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-  batch_size: 64
+  batch_size: 16
   eval_batch_size: 64
   encoder_pair_ffn_embed_dim: 128
   lr: 0.00003
@@ -65,16 +65,30 @@ finetune_args:
   only_polar: 0
   mode: train
   max_atoms: 256
-  multi_hop_max_dist: 100
-  model_path: tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
-  task_name: lipo
+  multi_hop_max_dist: 500
+  model_path: /home/stw/plMyMol/best_train_loss_model.ckpt
+  task_name: bbbp
   train_with_2d: False
   train_with_3d: True
-  num_classes: 1
+  num_classes: 2
   conf_size: 11
-  batch_size: 8
-  learning_rate: 0.0001
-  val_check_interval: 50
-  epoch: 80
-  dropout: 0.1
+  batch_size: 128
+  learning_rate: 0.00001
+  val_check_interval: 5
+  epoch: 40
+  dropout: 0.0
   device: cuda
+generation_args:
+  smooth: 0.1
+  topN: 20
+  model_path:
+  recycles: 4
+  coord_loss: 1
+  distance_loss: 1
+  beta: 4.0
+  smooth: 0.1
+  lr: 0.00002
+  batch_size: 128
+  epoch: 50
+  warmup: 0.06
+  update_freq: 1
