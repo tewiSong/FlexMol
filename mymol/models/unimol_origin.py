@@ -262,8 +262,8 @@ class UniMolModel(BaseUnicoreModel):
                 logits,
                 encoder_distance,
                 encoder_coord,
-                # x_norm,
-                # delta_encoder_pair_rep_norm,
+                x_norm,
+                delta_encoder_pair_rep_norm,
             )
 
     def register_classification_head(

@@ -83,6 +83,7 @@ generation_args:
   smooth: 0.1
   topN: 20
   recycles: 4
+  num_recycles: 4
   coord_loss: 1
   distance_loss: 1
   beta: 4.0
@@ -116,8 +117,6 @@ generation_args:
   model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
   model_gen_path: /home/stw/plMyMol/tb_logs/generation/qm9/version_10/checkpoints/best-checkpoint.ckpt
   gen_task_name: qm9
-  masked_coord_loss: 1
-  masked_dist_loss: 1
   learning_rate: 0.00001
   conf_size: 11
   batch_size: 128

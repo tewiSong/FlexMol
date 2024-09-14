@@ -5,7 +5,7 @@ import os
 import os.path as osp
 import random
 os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
-from mymol.models import UniMolModel
+from mymol.models import UnimolConfGModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
 
@@ -82,10 +82,8 @@ def main():
     os.makedirs(cfg.generation_args.log_path, exist_ok=True)
     logging.basicConfig(filename=cfg.generation_args.log_path+'/generation.log', level=logging.INFO)
 
-    my_model = UniMolModel(cfg.generation_args, dictionary)
+    my_model = UnimolConfGModel(cfg.generation_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.generation_args.model_path)
-
-
 
 
     try:
