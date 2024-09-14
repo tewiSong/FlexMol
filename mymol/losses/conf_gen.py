@@ -7,28 +7,29 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from unicore import metrics
-from unicore.losses import UnicoreLoss, register_loss
 from scipy.spatial.transform import Rotation as R
+from torch import nn
 
 
-@register_loss("mol_confG")
-class MolConfGLoss(UnicoreLoss):
-    def __init__(self, task):
-        super().__init__(task)
-        self.padding_idx = task.dictionary.pad()
-        self.eos_idx = task.dictionary.eos()
-        self.bos_idx = task.dictionary.bos()
 
-    def forward(self, model, sample, reduce=True):
+class MolConfGLoss(nn.Module):
+    def __init__(self, dictionary, args):
+        super().__init__()
+        self.padding_idx = dictionary.pad()
+        self.eos_idx = dictionary.eos()
+        self.bos_idx = dictionary.bos()
+        self.args = args
+
+    def forward(self,  output, sample, reduce=True):
         """Compute the loss for the given sample.
         Returns a tuple with three elements:
         1) the loss
         2) the sample size, which is used as the denominator for the gradient
         3) logging outputs to display while training
         """
-        net_output = model(**sample["net_input"])
+        # net_output = model(**sample["net_input"])
         distance_loss, coord_loss = self.compute_loss(
-            model, net_output, sample, reduce=reduce
+            output, sample, reduce=reduce
         )
         sample_size = sample["target"]["coord_target"].size(0)
         loss = (
@@ -40,9 +41,9 @@ class MolConfGLoss(UnicoreLoss):
             "coord_loss": coord_loss.data,
             "bsz": sample["target"]["coord_target"].size(0),
             "sample_size": 1,
-            "coord_predict": net_output[-1].data,
+            "coord_predict": output[-1].data,
             "coord_target": sample["target"]["coord_target"].data,
-            "distance_predict": net_output[0].data,
+            "distance_predict": output[1].data,
         }
         if not self.training:
             logging_output["smi_name"] = sample["smi_name"]
@@ -50,8 +51,8 @@ class MolConfGLoss(UnicoreLoss):
         return loss, 1, logging_output
 
     # reaglin coord in coord loss
-    def compute_loss(self, model, net_output, sample, reduce=True):
-        distance_predict, coord_predict = net_output[0], net_output[-1]
+    def compute_loss(self, net_output, sample, reduce=True):
+        distance_predict, coord_predict = net_output[1], net_output[-1]
         token_mask = sample["net_input"]["src_tokens"].ne(self.padding_idx)  # B,L
         token_mask &= sample["net_input"]["src_tokens"].ne(self.eos_idx)
         token_mask &= sample["net_input"]["src_tokens"].ne(self.bos_idx)

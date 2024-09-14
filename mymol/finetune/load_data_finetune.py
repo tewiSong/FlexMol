@@ -35,9 +35,7 @@ from mymol.data import (
 )
 from mymol.data.tta_dataset import TTADataset
 from mymol.data import *
-import lmdb
-import pickle
-from torch.utils.data import Dataset
+
 
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence

@@ -66,29 +66,64 @@ finetune_args:
   mode: train
   max_atoms: 256
   multi_hop_max_dist: 500
-  model_path: /home/stw/plMyMol/best_train_loss_model.ckpt
+  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
   task_name: bbbp
   train_with_2d: False
   train_with_3d: True
   num_classes: 2
   conf_size: 11
   batch_size: 128
-  learning_rate: 0.00001
+  learning_rate: 0.0001
   val_check_interval: 5
+  lora_rank: 64
   epoch: 40
   dropout: 0.0
   device: cuda
 generation_args:
   smooth: 0.1
   topN: 20
-  model_path:
   recycles: 4
   coord_loss: 1
   distance_loss: 1
   beta: 4.0
   smooth: 0.1
-  lr: 0.00002
   batch_size: 128
   epoch: 50
   warmup: 0.06
   update_freq: 1
+  seed: 1
+  task_name:
+  do_train: True
+  do_validate: True
+  do_test: True
+  init_checkpoint:
+  encoder_layers: 8
+  decoder_layers: 8
+  power: 1.0
+  save_steps: 10000
+  warm_up_steps: 30000
+  cooldown_rate: 1.4
+  max_steps: 1000000
+  num_workers: 0
+  init_checkpoint:
+  wd: 0.0001
+  only_polar: 0
+  mode: train
+  max_atoms: 256
+  multi_hop_max_dist: 500
+  train_with_3d: True
+  train_with_2d: False
+  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  model_gen_path: /home/stw/plMyMol/tb_logs/generation/qm9/version_10/checkpoints/best-checkpoint.ckpt
+  gen_task_name: qm9
+  masked_coord_loss: 1
+  masked_dist_loss: 1
+  learning_rate: 0.00001
+  conf_size: 11
+  batch_size: 128
+  val_check_interval: 100
+  epoch: 50
+  dropout: 0.0
+  valid_steps: 10000
+  num_workers: 0
+  device: cuda

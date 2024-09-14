@@ -574,6 +574,7 @@ class UniMolModel(nn.Module):
 
         encoder_distance = None
         encoder_coord = None
+        logits = None
         
        
 
@@ -592,8 +593,9 @@ class UniMolModel(nn.Module):
                 attn_probs = self.pair2coord_proj(delta_encoder_pair_rep)
                 coord_update = delta_pos / atom_num * attn_probs
                 # Mask padding
-                pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
-                coord_update = coord_update * pair_coords_mask.unsqueeze(-1)
+                if padding_mask is not None:
+                    pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
+                    coord_update = coord_update * pair_coords_mask.unsqueeze(-1)
                 #
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
@@ -615,9 +617,9 @@ class UniMolModel(nn.Module):
                 logits,
                 encoder_distance,
                 encoder_coord,
-                x_norm_mm,
-                delta_encoder_pair_rep_norm_mm,
-                encoder_rep_mm,
+                # x_norm_mm,
+                # delta_encoder_pair_rep_norm_mm,
+                # encoder_rep_mm,
             )
 
 

@@ -2,7 +2,7 @@ import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
-from .load_data_finetune_2d3d import collate_fn_2d3d
+# from .load_data_finetune_2d3d import collate_fn_2d3d
 
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
@@ -84,9 +84,9 @@ class FinetuneLightningModule(pl.LightningModule):
 
     def training_step(self, batch, batch_idx):
         outputs = self(**batch, classification_head_name=self.task_name)
-        # loss, sample_size, logging_output = self.loss_fn(output=outputs[0], sample=batch, is_training=True)
+        loss, sample_size, logging_output = self.loss_fn(output=outputs[0], sample=batch, is_training=True)
 
-        loss = self.loss_fn.compute_loss(net_output=outputs[0], sample=batch, reduce=True)
+        # loss, sample_size, logging_output = self.loss_fn(net_output=outputs[0], sample=batch, reduce=True)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         return loss
 
@@ -96,8 +96,8 @@ class FinetuneLightningModule(pl.LightningModule):
         num_val_steps = self.trainer.num_val_batches[0]
         outputs_valid = self.model(**batch['net_input'], classification_head_name=self.task_name)
         loss, sample_size, logging_output = self.loss_fn(output=outputs_valid[0], sample=batch, is_training=False)
-        eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_valid[0])
-        self.log('val_loss', eval_loss)
+        # eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_valid[0])
+        self.log('val_loss', loss)
         return logging_output
 
     def test_step(self, batch, batch_idx):
@@ -106,8 +106,8 @@ class FinetuneLightningModule(pl.LightningModule):
         num_val_steps = self.trainer.num_val_batches[0]
         outputs_test = self.model(**batch['net_input'], classification_head_name=self.task_name)
         loss, sample_size, logging_output = self.loss_fn(output=outputs_test[0], sample=batch, is_training=False)
-        eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_test[0])
-        self.log('test_loss', eval_loss)
+        # eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_test[0])
+        self.log('test_loss', loss)
         return logging_output
 
     def configure_optimizers(self):

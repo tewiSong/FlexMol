@@ -369,6 +369,15 @@ predict_file="./infer_confgen/save_confgen_test.out.pkl"  # Your inference file 
 reference_file="./conformation_generation/qm9/test_data_200.pkl"  # Your reference file dir
 
 python ./unimol/utils/conf_gen_cal_metrics.py --mode $mode --threshold $threshold --nthreads $nthreads --predict-file $predict_file --reference-file $reference_file
+
+
+mode="cal_metrics"
+threshold=0.5  # Threshold for cal metrics, 0.5 for qm9, 1.25 for drugs
+nthreads=20  # Num of threads
+predict_file="/home/stw/plMyMol/tb_logs/generation/qm9/version_14/save_confgen_test.out.pkl"  # Your inference file dir
+reference_file="/home/stw/dataset/conformation_generation/qm9/test_data_200.pkl"  # Your reference file dir
+
+python mymol/utils/conf_gen_cal_metrics.py --mode $mode --threshold $threshold --nthreads $nthreads --predict-file $predict_file --reference-file $reference_file
 ```
 
 

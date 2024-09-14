@@ -9,6 +9,7 @@ sys.path.append("/home/stw/plMyMol")
 
 import logging
 import os
+import torch
 
 import numpy as np
 from unicore.data import (
@@ -34,11 +35,14 @@ from mymol.data import (
     ConformerSampleConfGV2Dataset,
     data_utils,
 )
+from torch.utils.data import Dataset, DataLoader
+from tqdm import tqdm
 # from unicore.tasks import UnicoreTask, register_task
 # from unicore import checkpoint_utils
 
 import yaml
 import os.path as osp
+from torch.nn.utils.rnn import pad_sequence
 
 class DictToObject(object):
     def __init__(self, d):
@@ -59,6 +63,7 @@ class Cfg:
             # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
             self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
             self.finetune_args = DictToObject(conf.get('finetune_args', {}))
+            self.generation_args = DictToObject(conf.get('generation_args', {}))
 
 # logger = logging.getLogger(__name__)
 
@@ -122,75 +127,43 @@ def pad_3d_unsqueeze(x, padlen1, padlen2, padlen3):
     return x.unsqueeze(0)
 
     
-def collate_with2d_fn(batch, dict, device='cuda'):
+def collate_fn(batch, dict, device='cuda'):
+    # if split =='train':
+    #     atoms = [d['atoms'] for d in batch]
+    #     coordinates = [d['coordinates'] for d in batch]
+    #     dataset = {"atoms": atoms, "coordinates": coordinates}
+
+    # else:
+            
     src_tokens = [d['net_input.src_tokens'] for d in batch]
-    # src_tokens = batch[:]['net_input.src_tokens']
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
     src_coord = [d['net_input.src_coord'] for d in batch]
     src_coord = pad_sequence(src_coord, batch_first=True, padding_value=0)
-    
-    max_num_atoms = max(item['net_input.src_edge_input'].shape[0] for item in batch)  
-    max_dist = max(d['net_input.src_edge_input'].size(-2) for d in batch)
-    src_edge_input = torch.cat([pad_3d_unsqueeze(
-        d['net_input.src_edge_input'], max_num_atoms, max_num_atoms, max_dist) for d in batch])
-    # src_adj_feat = collate_adj_tensor(batch, max_num_atoms)
-
-    src_spatial_pos = [d['net_input.src_spatial_pos'] for d in batch]
-    src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
-
-    # 0822
-    # src_node_feat = [d['net_input.src_node_feat'] for d in batch]
-    # src_node_feat = pad_2d_unsqueeze(src_node_feat, max_num_atoms)
-    src_node_feat = torch.cat([pad_2d_unsqueeze(
-        d['net_input.src_node_feat'], max_num_atoms) for d in batch])
-
-    src_in_degree =[d['net_input.src_in_degree'] for d in batch]
-    src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
-
-
-    
     src_distance = [d['net_input.src_distance'] for d in batch]
     src_distance = collate_tokens_2d(src_distance, pad_idx=0)
     src_edge_type = [d['net_input.src_edge_type'] for d in batch]
     src_edge_type = collate_tokens_2d(src_edge_type, pad_idx=0)
 
     
-    tokens_target = [d['target.tokens_target'] for d in batch]
-    tokens_target = pad_sequence(tokens_target, batch_first=True, padding_value=dict.pad())
     distance_target = [d['target.distance_target'] for d in batch]
     distance_target = collate_tokens_2d(distance_target, pad_idx=0)
     coord_target = [d['target.coord_target'] for d in batch]
     coord_target = pad_sequence(coord_target, batch_first=True, padding_value=dict.pad())
 
-    spatial_pos_target = [d['target.spatial_pos_target'] for d in batch]
-    spatial_pos_target = collate_tokens_2d(spatial_pos_target, pad_idx=0)
-
-    smi_name = [d['target.smi_name'] for d in batch]
-    # if hasattr(self.dataset, 'collater'):
-    #         return self.dataset.collater(samples)
-    #     else:
-    #         return default_collate(samples)
+    smi_name = [d['smi_name'] for d in batch]
 
     net_input, target = {
             "src_tokens": src_tokens.to(device),
             "src_coord": src_coord.to(device),
             "src_distance": src_distance.to(device),
             "src_edge_type": src_edge_type.to(device),
-            # "src_adj_feat": src_adj_feat.to(device),
-            "src_edge_input":src_edge_input.to(device),
-            "src_spatial_pos":src_spatial_pos.to(device),
-            "src_node_feat":src_node_feat.to(device),
-            "src_in_degree":src_in_degree.to(device),
         }, {
-            "tokens_target": tokens_target.to(device),
             "distance_target": distance_target.to(device),
             "coord_target": coord_target.to(device),
-            "spatial_pos_target": spatial_pos_target.to(device),
-            "smi_name": smi_name,
         }
 
-    dataset = {"net_input": net_input, "target": target}
-    
+    dataset = {"net_input": net_input, "target": target, "smi_name": smi_name,}
+        
     return dataset
 
 
@@ -198,34 +171,35 @@ def collate_with2d_fn(batch, dict, device='cuda'):
 
 
 
-def load_dataset(self, split, **kwargs):
+def load_dataset(dictionary, split, args):
     """Load a given dataset split.
     Args:
         split (str): name of the data scoure (e.g., bppp)
     """
-    split_path = os.path.join(self.args.data, self.args.task_name, split + ".lmdb")
+    split_path = '/home/stw/dataset/conformation_generation/qm9/' +  split + ".lmdb"
+    max_seq_len = 512
     dataset = LMDBDataset(split_path)
     smi_dataset = KeyDataset(dataset, "smi")
     src_dataset = KeyDataset(dataset, "atoms")
     if not split.startswith("test"):
         sample_dataset = ConformerSampleConfGV2Dataset(
             dataset,
-            self.args.seed,
+            args.seed,
             "atoms",
             "coordinates",
             "target",
-            self.args.beta,
-            self.args.smooth,
-            self.args.topN,
+            args.beta,
+            args.smooth,
+            args.topN,
         )
     else:
         sample_dataset = ConformerSampleConfGDataset(
-            dataset, self.args.seed, "atoms", "coordinates", "target"
+            dataset, args.seed, "atoms", "coordinates", "target"
         )
     sample_dataset = NormalizeDataset(sample_dataset, "coordinates")
     sample_dataset = NormalizeDataset(sample_dataset, "target")
     src_dataset = TokenizeDataset(
-        src_dataset, self.dictionary, max_seq_len=self.args.max_seq_len
+        src_dataset, dictionary, max_seq_len=max_seq_len
     )
     coord_dataset = KeyDataset(sample_dataset, "coordinates")
     tgt_coord_dataset = KeyDataset(sample_dataset, "target")
@@ -239,9 +213,9 @@ def load_dataset(self, split, **kwargs):
     tgt_distance_dataset = DistanceDataset(tgt_coord_dataset)
 
     src_dataset = PrependAndAppend(
-        src_dataset, self.dictionary.bos(), self.dictionary.eos()
+        src_dataset, dictionary.bos(), dictionary.eos()
     )
-    edge_type = EdgeTypeDataset(src_dataset, len(self.dictionary))
+    edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
     coord_dataset = FromNumpyDataset(coord_dataset)
     coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
     distance_dataset = DistanceDataset(coord_dataset)
@@ -249,34 +223,16 @@ def load_dataset(self, split, **kwargs):
     nest_dataset = NestedDictionaryDataset(
         {
             "net_input": {
-                "src_tokens": RightPadDataset(
-                    src_dataset,
-                    pad_idx=self.dictionary.pad(),
-                ),
-                "src_coord": RightPadDatasetCoord(
-                    coord_dataset,
-                    pad_idx=0,
-                ),
-                "src_distance": RightPadDataset2D(
-                    distance_dataset,
-                    pad_idx=0,
-                ),
-                "src_edge_type": RightPadDataset2D(
-                    edge_type,
-                    pad_idx=0,
-                ),
+                "src_tokens": src_dataset,
+                "src_coord": coord_dataset,
+                "src_distance": distance_dataset,
+                "src_edge_type": edge_type,
             },
             "target": {
-                "coord_target": RightPadDatasetCoord(
-                    tgt_coord_dataset,
-                    pad_idx=0,
-                ),
-                "distance_target": RightPadDataset2D(
-                    tgt_distance_dataset,
-                    pad_idx=0,
-                ),
+                "coord_target": tgt_coord_dataset,
+                "distance_target": tgt_distance_dataset,
             },
-            "smi_name": RawArrayDataset(smi_dataset),
+            "smi_name": smi_dataset,
         },
     )
     return nest_dataset
@@ -293,3 +249,24 @@ def load_dataset(self, split, **kwargs):
     #         )
     #         model.unimol.load_state_dict(state["model"], strict=False)
     #     return model
+if __name__ == "__main__":
+    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    
+    cfg = Cfg("run.yml")
+    cfg.finetune_args.seed = 1
+    if cfg.finetune_args.only_polar > 0:
+        cfg.finetune_args.remove_polar_hydrogen = True
+    elif cfg.finetune_args.only_polar < 0:
+        cfg.finetune_args.remove_polar_hydrogen = False
+    else:
+        cfg.finetune_args.remove_hydrogen = True
+        cfg.finetune_args.remove_polar_hydrogen = True
+
+    split = 'train'
+    
+    lmdb_data = load_dataset(dictionary=dictionary, split=split, args=cfg.generation_args)
+    
+    device = torch.device('cuda')
+    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
+    for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
+        print(batch)

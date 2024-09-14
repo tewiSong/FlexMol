@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -212,9 +212,9 @@ def main():
     except Exception as e:
         logging.error(f'Error when loading pretrain model: {e}')
 
-    # for name, param in my_model.named_parameters():
-    #     if "decoder_2dto3d" in name:
-    #         param.requires_grad = False
+    for name, param in my_model.named_parameters():
+        if "decoder_2dto3d" in name:
+            param.requires_grad = False
 
      # ############### Lora ####################### #
     if cfg.finetune_args.task_name in classification_task:
@@ -223,11 +223,12 @@ def main():
         lora_task_type = 'regression'
 
     lora_config = LoraConfig(
-        r=32,  # Low-rank size
-        lora_alpha=64,  # LoRA scaling factor
+        r=cfg.finetune_args.lora_rank,  # Low-rank size
+        lora_alpha=cfg.finetune_args.lora_rank*2,  # LoRA scaling factor
         target_modules=["q_proj", "k_proj", "v_proj", "out_proj"],
         # target_modules=["q_proj", "k_proj", "v_proj", "fc"],
         lora_dropout=0.1,  # Dropout during fine-tuning
+        use_dora=True,
         bias="none",
         task_type = lora_task_type
     )
@@ -235,7 +236,7 @@ def main():
     lora_model = get_peft_model(my_model, lora_config)
 
     for name, param in lora_model.named_parameters():
-        if "classification_heads" or "mlp_2d" in name:
+        if "classification_heads" or "mlp_2d" or "gbf_proj" in name:
             param.requires_grad = True
         if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_A.default.weight':
             param.requires_grad = False
@@ -250,10 +251,12 @@ def main():
         if param.requires_grad:
             logging.info(f"Trainable parameter: {name}")
 
-    frozen_params = []
-    for param in lora_model.parameters():
-        if not param.requires_grad: 
-            frozen_params.append(name)
+     # ############### Lora ####################### #
+
+    # frozen_params = []
+    # for param in lora_model.parameters():
+    #     if not param.requires_grad: 
+    #         frozen_params.append(name)
 
     # # 打印被冻结的参数
     # logging.info("冻结的参数如下：")
@@ -262,10 +265,12 @@ def main():
 
 
     if cfg.finetune_args.task_name in ['bbbp', 'bace', 'hiv']:
+        # finetune_loss = MultiTaskBCELoss(cfg.finetune_args)
         finetune_loss = FinetuneCrossEntropyLoss()
 
     elif cfg.finetune_args.task_name in ['clintox', 'tox21', 'toxcast', 'sider', 'pcba',  'muv']:
             finetune_loss = MultiTaskBCELoss(cfg.finetune_args)
+            # finetune_loss = FinetuneCrossEntropyLoss()
     else:
 
         mean_task = task_metainfo[cfg.finetune_args.task_name]["mean"]
@@ -298,9 +303,16 @@ def main():
 
     lr_monitor = LearningRateMonitor(logging_interval='step')
     if cfg.finetune_args.task_name in classification_task:
+        # checkpoint_callback = ModelCheckpoint(
+        #     monitor='val_res',
+        #     mode='max',
+        #     save_top_k=1,
+        #     verbose=True,
+        #     filename='best-checkpoint'
+        # )
         checkpoint_callback = ModelCheckpoint(
-            monitor='val_res',
-            mode='max',
+            monitor='val_loss',
+            mode='min',
             save_top_k=1,
             verbose=True,
             filename='best-checkpoint'
@@ -339,6 +351,11 @@ def main():
     
     trainer.fit(lightning_module)
     trainer.test()
+
+    # best_checkpoints = trainer.checkpoint_callback.best_k_models
+    # for checkpoint_path in best_checkpoints:
+    #     model = lora_model.load_from_checkpoint(checkpoint_path)
+    #     trainer.test(model)
 
 if __name__ == '__main__':
     main()
