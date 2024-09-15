@@ -43,7 +43,7 @@ class MolConfGLoss(nn.Module):
             "sample_size": 1,
             "coord_predict": output[-1].data,
             "coord_target": sample["target"]["coord_target"].data,
-            "distance_predict": output[0].data,
+            "distance_predict": output[1].data,
         }
         if not self.training:
             logging_output["smi_name"] = sample["smi_name"]
@@ -52,7 +52,7 @@ class MolConfGLoss(nn.Module):
 
     # reaglin coord in coord loss
     def compute_loss(self, net_output, sample, reduce=True):
-        distance_predict, coord_predict = net_output[0], net_output[-1]
+        distance_predict, coord_predict = net_output[1], net_output[-1]
         token_mask = sample["net_input"]["src_tokens"].ne(self.padding_idx)  # B,L
         token_mask &= sample["net_input"]["src_tokens"].ne(self.eos_idx)
         token_mask &= sample["net_input"]["src_tokens"].ne(self.bos_idx)
@@ -85,22 +85,39 @@ class MolConfGLoss(nn.Module):
         return distance_loss, coord_loss
 
     @staticmethod
+    # def reduce_metrics(logging_outputs, split="valid") -> None:
+    #     """Aggregate logging outputs from data parallel training."""
+    #     loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
+    #     sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
+
+    #     metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=5)
+    #     distance_loss = sum(log.get("distance_loss", 0) for log in logging_outputs)
+    #     if distance_loss > 0:
+    #         metrics.log_scalar(
+    #             "distance_loss", distance_loss / sample_size, sample_size, round=5
+    #         )
+    #     coord_loss = sum(log.get("coord_loss", 0) for log in logging_outputs)
+    #     if coord_loss > 0:
+    #         metrics.log_scalar(
+    #             "coord_loss", coord_loss / sample_size, sample_size, round=5
+    #         )
     def reduce_metrics(logging_outputs, split="valid") -> None:
         """Aggregate logging outputs from data parallel training."""
-        loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-        sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
+        loss_sum = sum(log["loss"] for log in logging_outputs)
+        sample_size = sum(log["sample_size"] for log in logging_outputs)
 
         metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=5)
-        distance_loss = sum(log.get("distance_loss", 0) for log in logging_outputs)
+        distance_loss = sum(log["distance_loss"] for log in logging_outputs)
         if distance_loss > 0:
             metrics.log_scalar(
                 "distance_loss", distance_loss / sample_size, sample_size, round=5
             )
-        coord_loss = sum(log.get("coord_loss", 0) for log in logging_outputs)
+        coord_loss = sum(log["coord_loss"] for log in logging_outputs)
         if coord_loss > 0:
             metrics.log_scalar(
                 "coord_loss", coord_loss / sample_size, sample_size, round=5
             )
+
 
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
