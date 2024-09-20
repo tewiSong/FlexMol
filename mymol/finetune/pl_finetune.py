@@ -5,7 +5,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -125,18 +125,7 @@ def main():
     pl.seed_everything(seed)
 
     cfg = Cfg("run.yml")
-    cfg.finetune_args.seed = seed
-
-    # current_time = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    # cfg.finetune_args.save_path = f'tensorboard/{current_time}/{cfg.finetune_args.task_name}'
-    # cfg.finetune_args.log_path = f'log/{current_time}/{cfg.finetune_args.task_name}'
-
-    # if not osp.isdir(cfg.finetune_args.save_path):
-    #     os.makedirs(cfg.finetune_args.save_path)
-    # if not osp.isdir(cfg.finetune_args.log_path):
-    #     os.makedirs(cfg.finetune_args.log_path)
-
-    
+    cfg.finetune_args.seed = seed  
 
     hparam_dict = {}
     for group, hparam in cfg.__dict__.items():
@@ -212,44 +201,46 @@ def main():
     except Exception as e:
         logging.error(f'Error when loading pretrain model: {e}')
 
-    for name, param in my_model.named_parameters():
-        if "decoder_2dto3d" in name:
-            param.requires_grad = False
+    if not cfg.finetune_args.use_lora:
+        for name, param in my_model.named_parameters():
+            if "decoder_2dto3d" in name:
+                param.requires_grad = False
 
      # ############### Lora ####################### #
-    if cfg.finetune_args.task_name in classification_task:
-        lora_task_type = 'classification'
-    else:
-        lora_task_type = 'regression'
+    if cfg.finetune_args.use_lora:
+        if cfg.finetune_args.task_name in classification_task:
+            lora_task_type = 'classification'
+        else:
+            lora_task_type = 'regression'
 
-    lora_config = LoraConfig(
-        r=cfg.finetune_args.lora_rank,  # Low-rank size
-        lora_alpha=cfg.finetune_args.lora_rank*2,  # LoRA scaling factor
-        target_modules=["q_proj", "k_proj", "v_proj", "out_proj"],
-        # target_modules=["q_proj", "k_proj", "v_proj", "fc"],
-        lora_dropout=0.1,  # Dropout during fine-tuning
-        use_dora=True,
-        bias="none",
-        task_type = lora_task_type
-    )
+        lora_config = LoraConfig(
+            r=cfg.finetune_args.lora_rank,  # Low-rank size
+            lora_alpha=cfg.finetune_args.lora_rank*2,  # LoRA scaling factor
+            target_modules=["q_proj", "k_proj", "v_proj", "out_proj"],
+            # target_modules=["q_proj", "k_proj", "v_proj", "fc"],
+            lora_dropout=0.1,  # Dropout during fine-tuning
+            use_dora=True,
+            bias="none",
+            task_type = lora_task_type
+        )
 
-    lora_model = get_peft_model(my_model, lora_config)
+        lora_model = get_peft_model(my_model, lora_config)
 
-    for name, param in lora_model.named_parameters():
-        if "classification_heads" or "mlp_2d" or "gbf_proj" in name:
-            param.requires_grad = True
-        if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_A.default.weight':
-            param.requires_grad = False
-        if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_B.default.weight':
-            param.requires_grad = False
-        if "decoder_2dto3d" in name:
-            param.requires_grad = False
+        for name, param in lora_model.named_parameters():
+            if "classification_heads" or "mlp_2d" or "gbf_proj" in name:
+                param.requires_grad = True
+            if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_A.default.weight':
+                param.requires_grad = False
+            if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_B.default.weight':
+                param.requires_grad = False
+            if "decoder_2dto3d" in name:
+                param.requires_grad = False
 
 
 
-    for name, param in lora_model.named_parameters():
-        if param.requires_grad:
-            logging.info(f"Trainable parameter: {name}")
+        for name, param in lora_model.named_parameters():
+            if param.requires_grad:
+                logging.info(f"Trainable parameter: {name}")
 
      # ############### Lora ####################### #
 
@@ -295,28 +286,31 @@ def main():
         lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
      
 
-    lightning_module = FinetuneLightningModule(lora_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
-    # lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
+    if not cfg.finetune_args.use_lora:
+        lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
+    else:
+        lightning_module = FinetuneLightningModule(lora_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
+    
      
 
     
 
     lr_monitor = LearningRateMonitor(logging_interval='step')
     if cfg.finetune_args.task_name in classification_task:
-        # checkpoint_callback = ModelCheckpoint(
-        #     monitor='val_res',
-        #     mode='max',
-        #     save_top_k=1,
-        #     verbose=True,
-        #     filename='best-checkpoint'
-        # )
         checkpoint_callback = ModelCheckpoint(
-            monitor='val_loss',
-            mode='min',
+            monitor='val_res',
+            mode='max',
             save_top_k=1,
             verbose=True,
             filename='best-checkpoint'
         )
+        # checkpoint_callback = ModelCheckpoint(
+        #     monitor='val_loss',
+        #     mode='min',
+        #     save_top_k=1,
+        #     verbose=True,
+        #     filename='best-checkpoint'
+        # )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
             accelerator='gpu',

@@ -338,14 +338,14 @@ python ./unimol/utils/conf_gen_cal_metrics.py --mode $mode --nthreads $nthreads 
 3. Inference on the generated RDKit initial conformations:
 
 ```bash
-data_path="./conformation_generation"  # replace to your data path
-results_path="./infer_confgen"  # replace to your results path
-weight_path="./save_confgen/checkpoint_best.pt"  # replace to your ckpt path
+data_path="/home/stw/dataset/conformation_generation"  # replace to your data path
+results_path="mymol/generation"  # replace to your results path
+weight_path="tb_logs/generation/qm9/version_29/checkpoints/best-checkpoint.ckpt"  # replace to your ckpt path:
 batch_size=128
 task_name="qm9"  # or "drugs", conformation generation task name 
 recycles=4
 
-python ./unimol/infer.py --user-dir ./unimol $data_path --task-name $task_name --valid-subset test \
+CUDA_VISIBLE_DEVICES='0' python mymol/generation/infer.py --user-dir ./mymol $data_path --task-name $task_name --valid-subset test \
        --results-path $results_path \
        --num-workers 8 --ddp-backend=c10d --batch-size $batch_size \
        --task mol_confG --loss mol_confG --arch mol_confG \
@@ -374,7 +374,7 @@ python ./unimol/utils/conf_gen_cal_metrics.py --mode $mode --threshold $threshol
 mode="cal_metrics"
 threshold=0.5  # Threshold for cal metrics, 0.5 for qm9, 1.25 for drugs
 nthreads=20  # Num of threads
-predict_file="/home/stw/plMyMol/tb_logs/generation/qm9/version_22/save_confgen_test.out.pkl"  # Your inference file dir
+predict_file="/home/stw/plMyMol/tb_logs/generation/qm9/version_29/save_confgen_test.out.pkl"  # Your inference file dir
 reference_file="/home/stw/dataset/conformation_generation/qm9/test_data_200.pkl"  # Your reference file dir
 
 python mymol/utils/conf_gen_cal_metrics.py --mode $mode --threshold $threshold --nthreads $nthreads --predict-file $predict_file --reference-file $reference_file

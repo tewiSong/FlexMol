@@ -5,7 +5,7 @@ import torch.nn.functional as F
 from unicore import utils
 from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.data import Dictionary
-from .unimol import UniMolModel
+from .unimol_origin import UniMolModel
 from unicore.modules import LayerNorm
 from typing import Optional, Dict, Any, List
 from .unimol import base_architecture
@@ -84,8 +84,8 @@ class UnimolConfGModel(BaseUnicoreModel):
             attn_mask: Optional[torch.Tensor] = None,
             padding_mask: Optional[torch.Tensor] = None,
         ):
-            x = self.unimol.encoder_3d.emb_layer_norm(emb)
-            x = F.dropout(x, p=self.unimol.encoder_3d.emb_dropout, training=self.training)
+            x = self.unimol.encoder.emb_layer_norm(emb)
+            x = F.dropout(x, p=self.unimol.encoder.emb_dropout, training=self.training)
 
             if padding_mask is not None:
                 x = x * (1 - padding_mask.unsqueeze(-1).type_as(x))
@@ -93,8 +93,8 @@ class UnimolConfGModel(BaseUnicoreModel):
                 attn_mask, padding_mask, fill_val=float("-inf")
             )
 
-            for i in range(len(self.unimol.encoder_3d.layers)):
-                x, attn_mask, _ = self.unimol.encoder_3d.layers[i](
+            for i in range(len(self.unimol.encoder.layers)):
+                x, attn_mask, _ = self.unimol.encoder.layers[i](
                     x, padding_mask=padding_mask, attn_bias=attn_mask, return_attn=True
                 )
 
@@ -102,7 +102,7 @@ class UnimolConfGModel(BaseUnicoreModel):
 
         padding_mask = src_tokens.eq(self.unimol.padding_idx)
         input_padding_mask = padding_mask
-        x = self.unimol.embed_tokens_3d(src_tokens)
+        x = self.unimol.embed_tokens(src_tokens)
         attn_mask = get_dist_features(src_distance, src_edge_type)
         input_attn_mask = attn_mask
         bsz = x.size(0)
@@ -113,8 +113,8 @@ class UnimolConfGModel(BaseUnicoreModel):
                 x, padding_mask=padding_mask, attn_mask=attn_mask
             )
 
-        if self.unimol.encoder_3d.final_layer_norm is not None:
-            x = self.unimol.encoder_3d.final_layer_norm(x)
+        if self.unimol.encoder.final_layer_norm is not None:
+            x = self.unimol.encoder.final_layer_norm(x)
 
         delta_pair_repr = attn_mask - input_attn_mask
         delta_pair_repr, _ = fill_attn_mask(delta_pair_repr, input_padding_mask, 0)

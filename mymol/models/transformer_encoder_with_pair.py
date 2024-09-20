@@ -67,7 +67,7 @@ class TransformerEncoderWithPair(nn.Module):
             ]
         )
         # stw
-        self._share_attention_parameters()
+        # self._share_attention_parameters()
         # stw
 
     # stw

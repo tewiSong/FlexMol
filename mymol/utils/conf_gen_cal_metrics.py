@@ -277,7 +277,7 @@ def data_pre(predict_path, data_path, normalize=True):
 
     predict = pd.read_pickle(predict_path)
     data = pd.read_pickle(data_path)
-    data = data.groupby("smi")["mol"].apply(list).reset_index()
+    data = data.groupby("smi")["mol"].apply(list).reset_index() # len=200
     smi_list, predict_list = [], []
     for batch in predict:
         sz = batch["bsz"]
@@ -310,7 +310,7 @@ def data_pre(predict_path, data_path, normalize=True):
 
 
 def get_rmsd_min(ref_mols, gen_mols, use_ff=False, threshold=0.5):
-    rmsd_mat = np.zeros([len(ref_mols), len(gen_mols)], dtype=np.float32)
+    rmsd_mat = np.zeros([len(ref_mols), len(gen_mols)], dtype=np.float32)     # 68,136
     for i, gen_mol in enumerate(gen_mols):
         gen_mol_c = copy.deepcopy(gen_mol)
         if use_ff:
@@ -330,6 +330,7 @@ def get_best_rmsd(gen_mol, ref_mol):
 
 
 def set_rdmol_positions(rdkit_mol, pos):
+    # 将ref_mol(rdkit_mol)中的原子坐标set成predict的坐标
     rdkit_mol = Chem.RemoveHs(rdkit_mol)
     assert rdkit_mol.GetConformer(0).GetPositions().shape[0] == pos.shape[0]
     mol = copy.deepcopy(rdkit_mol)
@@ -387,7 +388,7 @@ def main():
     parser.add_argument(
         "--reference-file",
         type=str,
-        default="./conformation_generation/qm9/test_data_200.pkl",
+        default="/home/stw/dataset/conformation_generation/qm9/test_data_200.pkl",
         help="Location of the reference set",
     )
     parser.add_argument(
@@ -396,11 +397,12 @@ def main():
         default="./conformation_generation/qm9",
         help="Location of the generated data",
     )
-    parser.add_argument("--nthreads", type=int, default=40, help="num of threads")
+    parser.add_argument("--nthreads", type=int, default=20, help="num of threads")
     parser.add_argument(
         "--predict-file",
         type=str,
-        default="./infer_confgen/save_confgen_test.out.pkl",
+        # default="/home/stw/plMyMol/tb_logs/generation/qm9/version_27/save_confgen_test.out.pkl",
+        default= '/home/stw/plMyMol/tb_logs/generation/qm9/version_29/save_confgen_test.out.pkl',
         help="Location of the prediction file",
     )
     parser.add_argument(

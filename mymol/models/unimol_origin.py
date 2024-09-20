@@ -136,7 +136,7 @@ class UniMolModel(BaseUnicoreModel):
         self.args.dropout = args.dropout
         self.padding_idx = dictionary.pad()
         self.embed_tokens = nn.Embedding(
-            len(dictionary)+1, args.encoder_embed_dim, self.padding_idx
+            len(dictionary), args.encoder_embed_dim, self.padding_idx
         )
         self._num_updates = None
         self.encoder = TransformerEncoderWithPair(

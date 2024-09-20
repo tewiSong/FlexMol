@@ -115,6 +115,7 @@ class GenLightningModule(pl.LightningModule):
         # if self.trainer.sanity_checking:
         #     return
         # all_outputs = self.all_gather(outputs)
+        # result = self.loss_fn.reduce_metrics(outputs, 'test', 11)
         save_path = self.save_path + '/save_confgen_test.out.pkl'
         pickle.dump(outputs, open(save_path, "wb"))
         # pickle.dump(outputs, open('/infer_confgen/save_confgen_test.out.pkl', "wb"))

@@ -21,7 +21,7 @@ import torch.nn.init as init
 logger = logging.getLogger(__name__)
 
 
-@register_model("unimol")
+# @register_model("unimol")
 class UniMolModel(BaseUnicoreModel):
     @staticmethod
     def add_args(parser):
@@ -1018,7 +1018,7 @@ class GaussianLayer(nn.Module):
         return gaussian(x.float(), mean, std).type_as(self.means.weight)
 
 
-@register_model_architecture("unimol", "unimol")
+# @register_model_architecture("unimol", "unimol")
 def base_architecture(args):
     args.encoder_layers = getattr(args, "encoder_layers", 8)
     args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
@@ -1041,8 +1041,8 @@ def base_architecture(args):
     args.delta_pair_repr_norm_loss = getattr(args, "delta_pair_repr_norm_loss", -1.0)
 
 
-@register_model_architecture("unimol", "unimol_base")
-def unimol_base_architecture(args):
-    base_architecture(args)
+# @register_model_architecture("unimol", "unimol_base")
+# def unimol_base_architecture(args):
+#     base_architecture(args)
 
 

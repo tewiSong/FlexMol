@@ -4,7 +4,7 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 from mymol.models import UnimolConfGModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -41,9 +41,6 @@ class Cfg:
         file_path = osp.join('conf', file_name)
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
-            # self.model_args = DictToObject(conf.get('model_args', {}))
-            # self.run_args = DictToObject(conf.get('run_args', {}))
-            # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
             self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
             self.finetune_args = DictToObject(conf.get('finetune_args', {}))
             self.generation_args = DictToObject(conf.get('generation_args', {}))
@@ -123,41 +120,6 @@ def main():
     # for name, param in my_model.named_parameters():
     #     if "decoder_2dto3d" in name:
     #         param.requires_grad = False
-
-     # ############### Lora ####################### #
-    # if cfg.generation_args.task_name in classification_task:
-    #     lora_task_type = 'classification'
-    # else:
-    #     lora_task_type = 'regression'
-
-    # lora_config = LoraConfig(
-    #     r=64,  # Low-rank size
-    #     lora_alpha=128,  # LoRA scaling factor
-    #     target_modules=["q_proj", "k_proj", "v_proj", "out_proj"],
-    #     # target_modules=["q_proj", "k_proj", "v_proj", "fc"],
-    #     lora_dropout=0.1,  # Dropout during fine-tuning
-    #     bias="none",
-    #     task_type = lora_task_type
-    # )
-
-    # lora_model = get_peft_model(my_model, lora_config)
-
-    # for name, param in lora_model.named_parameters():
-    #     if "classification_heads" or "mlp_2d" or "gbf_proj" in name:
-    #         param.requires_grad = True
-    #     if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_A.default.weight':
-    #         param.requires_grad = False
-    #     if name == 'base_model.model.classification_heads.bbbp.out_proj.lora_B.default.weight':
-    #         param.requires_grad = False
-    #     if "decoder_2dto3d" in name:
-    #         param.requires_grad = False
-
-
-
-    # for name, param in lora_model.named_parameters():
-    #     if param.requires_grad:
-    #         logging.info(f"Trainable parameter: {name}")
-    # ############### Lora ####################### #
 
  
 
