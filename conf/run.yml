@@ -90,45 +90,102 @@ finetune_args:
   # lora_rank: 32
   # epoch: 40
   # dropout: 0.0
-  # model_path: /home/stw/plMyMol/epoch=18-step=791673.ckpt
+  # model_path: /home/stw/plMyMol/logs/pretrain/zinc/version_7/checkpoint/best_train_loss_model.ckpt
   # task_name: bbbp
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 2
   # conf_size: 11
   # batch_size: 128
-  # learning_rate: 0.00005
+  # learning_rate: 0.00001
   # val_check_interval: 5
-  # lora_rank: 32
-  # epoch: 40
+  # lora_rank: 64
+  # epoch: 50
   # dropout: 0.0
   # use_lora: True
-  model_path: /home/stw/plMyMol/epoch=24-step=1041675.ckpt
-  task_name: pcba
-  train_with_2d: False
-  train_with_3d: True
-  num_classes: 128
-  conf_size: 11
-  batch_size: 16
-  learning_rate: 0.00005
-  val_check_interval: 8000
-  lora_rank: 64
-  epoch: 25
-  dropout: 0.1
-  use_lora: False
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # model_path: /home/stw/plMyMol/logs/pretrain/zinc/version_7/checkpoint/model_epoch_19.ckpt
+  # task_name: pcba
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 128
+  # conf_size: 11
+  # batch_size: 16
+  # learning_rate: 0.00005
+  # val_check_interval: 8000
+  # lora_rank: 64
+  # epoch: 25
+  # dropout: 0.1
+  # use_lora: False
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
   # task_name: esol
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 1
   # conf_size: 11
   # batch_size: 64
-  # learning_rate: 0.0002
+  # learning_rate: 0.00005
   # val_check_interval: 5
-  # lora_rank: 64
+  # lora_rank: 32
   # epoch: 100
   # dropout: 0.2
   # use_lora: True
+  # save_metric: loss
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  # task_name: freesolv
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 1
+  # conf_size: 11
+  # batch_size: 64
+  # learning_rate: 0.00003
+  # val_check_interval: 5
+  # lora_rank: 64
+  # epoch: 60
+  # dropout: 0.2
+  # use_lora: True
+  # save_metric: loss
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  # task_name: lipo
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 1
+  # conf_size: 11
+  # batch_size: 32
+  # learning_rate: 0.00005
+  # val_check_interval: 10
+  # lora_rank: 64
+  # epoch: 80
+  # dropout: 0.1
+  # use_lora: True
+  # save_metric: loss
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best-checkpoint.ckpt
+  model_path: /home/stw/plMyMol/logs/pretrain/zinc/version_11/checkpoint/best_train_loss_model.ckpt
+  task_name: bace
+  train_with_2d: False
+  train_with_3d: True
+  num_classes: 2
+  conf_size: 11
+  batch_size: 64
+  learning_rate: 0.00005
+  val_check_interval: 5
+  lora_rank: 64
+  epoch: 60
+  dropout: 0.1
+  use_lora: True
+  save_metric: valid
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # task_name: qm9dft
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 3
+  # conf_size: 11
+  # batch_size: 128
+  # learning_rate: 0.00005
+  # val_check_interval: 500
+  # lora_rank: 64
+  # epoch: 45
+  # dropout: 0.0
+  # use_lora: False
   device: cuda
 generation_args:
   smooth: 0.1
@@ -175,3 +232,5 @@ generation_args:
   valid_steps: 10000
   num_workers: 0
   device: cuda
+  masked_coord_loss: 1
+  masked_dist_loss: 10

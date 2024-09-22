@@ -3,9 +3,10 @@ import pytorch_lightning as pl
 from torch.optim import Adam
 import logging
 import os
+os.environ["CUDA_VISIBLE_DEVICES"] = "3"
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
+
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
 # from mymol.models import UniMolModelDecoderAR
@@ -125,6 +126,7 @@ def main():
     pl.seed_everything(seed)
 
     cfg = Cfg("run.yml")
+    # os.environ["CUDA_VISIBLE_DEVICES"] = str(cfg.finetune_args.device_id)
     cfg.finetune_args.seed = seed  
 
     hparam_dict = {}
@@ -297,20 +299,22 @@ def main():
 
     lr_monitor = LearningRateMonitor(logging_interval='step')
     if cfg.finetune_args.task_name in classification_task:
-        checkpoint_callback = ModelCheckpoint(
+        if cfg.finetune_args.save_metric == 'loss':
+            checkpoint_callback = ModelCheckpoint(
+                monitor='val_loss',
+                mode='min',
+                save_top_k=1,
+                verbose=True,
+                filename='best-checkpoint'
+            )
+        else:
+            checkpoint_callback = ModelCheckpoint(
             monitor='val_res',
             mode='max',
             save_top_k=1,
             verbose=True,
             filename='best-checkpoint'
-        )
-        # checkpoint_callback = ModelCheckpoint(
-        #     monitor='val_loss',
-        #     mode='min',
-        #     save_top_k=1,
-        #     verbose=True,
-        #     filename='best-checkpoint'
-        # )
+            )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
             accelerator='gpu',
@@ -323,13 +327,22 @@ def main():
             gradient_clip_val=1.0,
         )
     else:
-        checkpoint_callback = ModelCheckpoint(
-            monitor='val_res',
-            mode='min',
-            save_top_k=1,
-            verbose=True,
-            filename='best-checkpoint'
-        )
+        if cfg.finetune_args.save_metric == 'loss':
+            checkpoint_callback = ModelCheckpoint(
+                monitor='val_loss',
+                mode='min',
+                save_top_k=1,
+                verbose=True,
+                filename='best-checkpoint'
+            )
+        else:
+            checkpoint_callback = ModelCheckpoint(
+                monitor='val_res',
+                mode='min',
+                save_top_k=1,
+                verbose=True,
+                filename='best-checkpoint'
+            )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
             accelerator='gpu',

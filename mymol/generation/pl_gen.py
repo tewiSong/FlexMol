@@ -4,10 +4,11 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
-from mymol.models import UnimolConfGModel
-# from mymol.models import UniMolModelDecoderTF
-# from mymol.models import UniMolModelDecoderAR
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
+# from mymol.models import UnimolConfGModel
+
+from mymol.models import UniMolModel
+
 
 from mymol.generation import load_dataset
 # from mymol.generation import load_dataset_2d3d
@@ -79,7 +80,7 @@ def main():
     os.makedirs(cfg.generation_args.log_path, exist_ok=True)
     logging.basicConfig(filename=cfg.generation_args.log_path+'/generation.log', level=logging.INFO)
 
-    my_model = UnimolConfGModel(cfg.generation_args, dictionary)
+    my_model = UniMolModel(cfg.generation_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.generation_args.model_path)
 
 

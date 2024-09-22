@@ -599,6 +599,7 @@ class UniMolModel(nn.Module):
                 #
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
+       
             if self.args.masked_dist_loss > 0:
                 encoder_distance = self.dist_head(encoder_pair_rep)
 
@@ -612,7 +613,7 @@ class UniMolModel(nn.Module):
         if self.args.mode == 'infer':
             return encoder_rep, encoder_pair_rep
         else:
-            
+
             return (
                 logits,
                 encoder_distance,

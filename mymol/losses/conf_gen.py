@@ -43,7 +43,7 @@ class MolConfGLoss(nn.Module):
             "sample_size": 1,
             "coord_predict": output[-1].data,
             "coord_target": sample["target"]["coord_target"].data,
-            "distance_predict": output[0].data,
+            "distance_predict": output[1].data,
             "smi_name" : sample["smi_name"]
         }
         if not self.training:
@@ -53,11 +53,15 @@ class MolConfGLoss(nn.Module):
 
     # reaglin coord in coord loss
     def compute_loss(self, net_output, sample, reduce=True):
-        distance_predict, coord_predict = net_output[0], net_output[-1]
+        distance_predict, coord_predict = net_output[1], net_output[-1]
         token_mask = sample["net_input"]["src_tokens"].ne(self.padding_idx)  # B,L
         token_mask &= sample["net_input"]["src_tokens"].ne(self.eos_idx)
         token_mask &= sample["net_input"]["src_tokens"].ne(self.bos_idx)
         distance_mask, coord_mask = calc_mask(token_mask)
+        assert coord_mask is not None
+        assert coord_predict is not None
+        
+
         mean_coord = (coord_mask * coord_predict).sum(dim=1) / token_mask.sum(
             dim=1, keepdims=True
         )
@@ -125,7 +129,7 @@ class MolConfGLoss(nn.Module):
             "sample_size": sample_size,
             "coord_predict": output[-1].data,
             "coord_target": sample["target"]["coord_target"].data,
-            "distance_predict": output[0].data,
+            "distance_predict": output[1].data,
         }
 
 
