@@ -76,8 +76,24 @@ finetune_args:
   # learning_rate: 0.00002
   # val_check_interval: 2000
   # lora_rank: 32
-  # epoch: 40
+  # epoch: 6
   # dropout: 0.2
+  # use_lora: False
+  # save_metric: loss
+  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  task_name: sider
+  train_with_2d: False
+  train_with_3d: True
+  num_classes: 27
+  conf_size: 11
+  batch_size: 10
+  learning_rate: 0.0001
+  val_check_interval: 10
+  lora_rank: 64
+  epoch: 80
+  dropout: 0.0
+  use_lora: True
+  save_metric: val
   # model_path: /home/stw/plMyMol/epoch=17-step=750006.ckpt
   # task_name: qm8dft
   # train_with_2d: False
@@ -159,20 +175,20 @@ finetune_args:
   # use_lora: True
   # save_metric: loss
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best-checkpoint.ckpt
-  model_path: /home/stw/plMyMol/logs/pretrain/zinc/version_11/checkpoint/best_train_loss_model.ckpt
-  task_name: bace
-  train_with_2d: False
-  train_with_3d: True
-  num_classes: 2
-  conf_size: 11
-  batch_size: 64
-  learning_rate: 0.00005
-  val_check_interval: 5
-  lora_rank: 64
-  epoch: 60
-  dropout: 0.1
-  use_lora: True
-  save_metric: valid
+  # model_path: /home/stw/plMyMol/logs/pretrain/zinc/version_11/checkpoint/best_train_loss_model.ckpt
+  # task_name: bace
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 2
+  # conf_size: 11
+  # batch_size: 64
+  # learning_rate: 0.00005
+  # val_check_interval: 5
+  # lora_rank: 64
+  # epoch: 60
+  # dropout: 0.1
+  # use_lora: True
+  # save_metric: valid
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
   # task_name: qm9dft
   # train_with_2d: False
