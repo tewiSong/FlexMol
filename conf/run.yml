@@ -80,20 +80,62 @@ finetune_args:
   # dropout: 0.2
   # use_lora: False
   # save_metric: loss
-  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
-  task_name: sider
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # task_name: sider
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 27
+  # conf_size: 11
+  # batch_size: 10
+  # learning_rate: 0.0001
+  # val_check_interval: 10
+  # lora_rank: 64
+  # epoch: 80
+  # dropout: 0.0
+  # use_lora: True
+  # save_metric: val
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  # task_name: clintox
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 2
+  # conf_size: 11
+  # batch_size: 32
+  # learning_rate: 0.00001
+  # val_check_interval: 16
+  # lora_rank: 64
+  # epoch: 100
+  # dropout: 0.5
+  # use_lora: True
+  # save_metric: loss
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  # task_name: toxcast
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 617
+  # conf_size: 11
+  # batch_size: 64
+  # learning_rate: 0.00005
+  # val_check_interval: 32
+  # lora_rank: 64
+  # epoch: 80
+  # dropout: 0.1
+  # use_lora: False
+  # save_metric: loss
+  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  task_name: tox21
   train_with_2d: False
   train_with_3d: True
-  num_classes: 27
+  num_classes: 12
   conf_size: 11
-  batch_size: 10
-  learning_rate: 0.0001
-  val_check_interval: 10
+  batch_size: 50
+  learning_rate: 0.00005
+  val_check_interval: 32
   lora_rank: 64
   epoch: 80
-  dropout: 0.0
+  dropout: 0.1
   use_lora: True
-  save_metric: val
+  save_metric: loss
   # model_path: /home/stw/plMyMol/epoch=17-step=750006.ckpt
   # task_name: qm8dft
   # train_with_2d: False
