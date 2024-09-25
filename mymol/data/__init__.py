@@ -33,17 +33,18 @@ from .coord_pad_dataset import RightPadDatasetCoord, RightPadDatasetCross2D
 from .from_str_dataset import FromStrLabelDataset
 from .lmdb_dataset import LMDBDataset
 from .prepend_and_append_2d_dataset import PrependAndAppend2DDataset
-from .pickle_dataset import PickleDataset
+from .pickle_dataset import PickleDataset, PickleDatasetV2
 from .pad_2d_dataset import PadEdgeInputDataset, PadSTPDataset
+from .mask_points_dataset_3d import MaskPointsDataset3D
 
 __all__ = ['KeyDataset',
     'ConformerSampleDataset',
     'DistanceDataset',
     'EdgeTypeDataset',
-    'MaskPointsDataset',
     'RemoveHydrogenDataset',
     'AtomTypeDataset',
     'NormalizeDataset',
+    'MaskPointsDataset',
     'CroppingDataset',
     'RightPadDatasetCoord',
     'Add2DConformerDataset',

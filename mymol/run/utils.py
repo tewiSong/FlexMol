@@ -29,4 +29,7 @@ class Cfg:
             # self.dataset_args = DictToObject(conf.get('dataset_args', {}))
             self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
             self.finetune_args = DictToObject(conf.get('finetune_args', {}))
+            self.pretrain_2d_args = DictToObject(conf.get('pretrain_2d_args', {}))
+            self.pretrain_3d_args = DictToObject(conf.get('pretrain_3d_args', {}))
+
             

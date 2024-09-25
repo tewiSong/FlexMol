@@ -17,9 +17,6 @@ class MaskPointsDataset(BaseWrapperDataset):
         dataset: torch.utils.data.Dataset,
         coord_dataset: torch.utils.data.Dataset,
         # stw: 2d
-        # edge_index: torch.utils.data.Dataset,
-        # edge_feat: torch.utils.data.Dataset,
-        # adj_tensor:  torch.utils.data.Dataset,
         node_feat_dataset: torch.utils.data.Dataset,
         in_degree_dataset: torch.utils.data.Dataset,
         edge_input: torch.utils.data.Dataset,

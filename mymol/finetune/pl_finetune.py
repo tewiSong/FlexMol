@@ -3,7 +3,7 @@ import pytorch_lightning as pl
 from torch.optim import Adam
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "3"
+os.environ["CUDA_VISIBLE_DEVICES"] = "2"
 import os.path as osp
 import random
 

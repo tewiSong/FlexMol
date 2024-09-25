@@ -122,7 +122,8 @@ finetune_args:
   # dropout: 0.1
   # use_lora: False
   # save_metric: loss
-  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_13/checkpoints/best-checkpoint.ckpt
   task_name: tox21
   train_with_2d: False
   train_with_3d: True
@@ -135,7 +136,7 @@ finetune_args:
   epoch: 80
   dropout: 0.1
   use_lora: True
-  save_metric: loss
+  save_metric: val
   # model_path: /home/stw/plMyMol/epoch=17-step=750006.ckpt
   # task_name: qm8dft
   # train_with_2d: False
@@ -291,4 +292,94 @@ generation_args:
   num_workers: 0
   device: cuda
   masked_coord_loss: 1
+  masked_dist_loss: 1
+pretrain_3d_args:
+  dataset_name: unimol2m
+  data_path:
+  max_atoms: 256
+  conf_size: 11
+  model_name: unimol
+  mode: train
+  train_with_2d: True
+  train_with_3d: False
+  pretrain_model_path:
+  multi_hop_max_dist: 511
+  classification_head_name: 
+  only_polar: 0
+  noise_type: uniform
+  noise: 1.0
+  eval_batch_size: 64
+  encoder_pair_ffn_embed_dim: 128
+  lr: 0.00003
+  power: 1.0
+  do_train: True
+  do_valid: False
+  save_steps: 1000
+  warm_up_steps: 200000
+  cooldown_rate: 1.4
+  temperature: 0.2
+  encoder_layers: 8
+  decoder_layers: 8
+  max_steps: 100000000
+  epoch: 30
+  dropout: 0.1
+  valid_steps: 10000
+  num_workers: 0
+  init_checkpoint:
+  task_name:
+  wd: 0.0001
+  pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  masked_token_loss: 2
+  masked_coord_loss: 5
   masked_dist_loss: 10
+  # masked_stp_loss: 1
+  x_norm_loss: 1
+  delta_pair_repr_norm_loss: 0.3
+  mask_prob: 0.15
+  batch_size: 128
+  device: cuda
+pretrain_2d_args:
+  dataset_name: zinc
+  data_path:
+  max_atoms: 256
+  conf_size: 11
+  model_name: unimol
+  mode: train
+  train_with_2d: True
+  train_with_3d: False
+  pretrain_model_path:
+  multi_hop_max_dist: 511
+  classification_head_name: 
+  only_polar: 0
+  noise_type: uniform
+  noise: 1.0
+  eval_batch_size: 64
+  encoder_pair_ffn_embed_dim: 128
+  lr: 0.00003
+  power: 1.0
+  do_train: True
+  do_valid: False
+  save_steps: 1000
+  warm_up_steps: 200000
+  cooldown_rate: 1.4
+  temperature: 0.2
+  encoder_layers: 8
+  decoder_layers: 8
+  max_steps: 100000000
+  epoch: 30
+  dropout: 0.1
+  valid_steps: 10000
+  num_workers: 0
+  init_checkpoint:
+  task_name:
+  wd: 0.0001
+  pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  masked_token_loss: 1
+  mask_delta_coord_loss: 1
+  masked_delta_dist_loss: 1
+  masked_stp_loss: 1
+  x_norm_loss: 5
+  delta_pair_repr_norm_loss: 0.4
+  mask_prob: 0.15
+  batch_size: 16
+  device: cuda

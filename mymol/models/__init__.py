@@ -6,6 +6,7 @@ from .transformer_decoder_layer import TransformerDecoderLayer
 # from .unimol_finetue_decoder_ar import UniMolModel
 # from .unimol_origin import UniMolModel
 # from .unimol import UniMolModel
-from .unimol_finetune_decoder_tf import UniMolModel
+# from .unimol_finetune_decoder_tf import UniMolModel
 # from .conf_gen import UnimolConfGModel
 # from .conf_gen_mm import UnimolConfGModel
+from .unimol_pretrain_3donly import UniMolModel
