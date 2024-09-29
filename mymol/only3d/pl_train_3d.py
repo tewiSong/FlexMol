@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
 import yaml
 import random
 
@@ -162,7 +162,7 @@ def main():
     checkpoint_callback = ModelCheckpoint(
                 monitor='val_loss',
                 mode='min',
-                save_top_k=3,
+                save_top_k=1,
                 verbose=True,
                 filename='best-checkpoint'
             ) 

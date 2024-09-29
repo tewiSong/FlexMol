@@ -35,6 +35,40 @@ class Add2DConformerDataset(BaseWrapperDataset):
         return self.__cached_item__(index, self.epoch)
 
 
+class Add2DConformerDataset2D3D(BaseWrapperDataset):
+    def __init__(self, dataset, smi, atoms, coordinates):
+        self.dataset = dataset
+        self.smi = smi
+        self.atoms = atoms
+        self.coordinates = coordinates
+        self.set_epoch(None)
+
+    def set_epoch(self, epoch, **unused):
+        super().set_epoch(epoch)
+        self.epoch = epoch
+
+    @lru_cache(maxsize=16)
+    def __cached_item__(self, index: int, epoch: int):
+        atoms = np.array(self.dataset[index][self.atoms])
+        assert len(atoms) > 0
+        smi = self.dataset[index][self.smi]
+        coordinates_2d = smi2_2Dcoords(smi)
+        coordinates = self.dataset[index][self.coordinates]
+        coordinates.append(coordinates_2d)
+        # return {"smi": smi, "atoms": atoms, "coordinates": coordinates}
+        return {"atoms": atoms, 
+                "coordinates": coordinates,
+                #
+                "x":self.dataset[index]['x'],
+                "in_degree":self.dataset[index]['in_degree'],
+                "edge_input": self.dataset[index]['edge_input'],
+                "spatial_pos": self.dataset[index]['spatial_pos'],
+                "smi": smi,
+                }
+
+    def __getitem__(self, index: int):
+        return self.__cached_item__(index, self.epoch)
+
 def smi2_2Dcoords(smi):
     mol = Chem.MolFromSmiles(smi)
     mol = AllChem.AddHs(mol)

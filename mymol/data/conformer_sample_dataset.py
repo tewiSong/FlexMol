@@ -39,6 +39,38 @@ class ConformerSampleDataset(BaseWrapperDataset):
 
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)
+    
+class ConformerSample2D3DDataset(BaseWrapperDataset):
+    def __init__(self, dataset, seed, atoms, coordinates):
+        self.dataset = dataset
+        self.seed = seed
+        self.atoms = atoms
+        self.coordinates = coordinates
+        self.set_epoch(None)
+
+    def set_epoch(self, epoch, **unused):
+        super().set_epoch(epoch)
+        self.epoch = epoch
+
+    @lru_cache(maxsize=16)
+    def __cached_item__(self, index: int, epoch: int):
+        atoms = np.array(self.dataset[index][self.atoms])
+        assert len(atoms) > 0
+        size = len(self.dataset[index][self.coordinates])
+        with data_utils.numpy_seed(self.seed, epoch, index):
+            sample_idx = np.random.randint(size)
+        coordinates = self.dataset[index][self.coordinates][sample_idx]
+        return {"atoms": atoms, 
+                "coordinates": coordinates.astype(np.float32),
+                #
+                "x":self.dataset[index]['x'],
+                "in_degree":self.dataset[index]['in_degree'],
+                "edge_input": self.dataset[index]['edge_input'],
+                "spatial_pos": self.dataset[index]['spatial_pos'],
+                }
+
+    def __getitem__(self, index: int):
+        return self.__cached_item__(index, self.epoch)
 
 
 

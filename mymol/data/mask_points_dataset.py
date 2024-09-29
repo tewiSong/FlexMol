@@ -153,12 +153,28 @@ class MaskPointsDataset(BaseWrapperDataset):
                 mask = mask ^ unmask
 
 
-            n_atom = self.edge_input[index].size(0)
+            # n_atom = self.edge_input[index].size(0)
+            n_atom = len(mask)
             
             # 0822
+            
             masked_node_feat = self.node_feat[index].clone()
-            masked_node_feat[mask] = 0
             masked_in_degree = self.in_degree[index].clone()
+            updated_edge_input = self.edge_input[index].clone()
+            updated_spatial_pos = self.spatial_pos[index].clone()
+            spatial_pos_copy = self.spatial_pos[index].clone()
+
+            if len(mask) != masked_node_feat.shape[0]:
+                print('unmatch')
+                print(index)
+                masked_node_feat = masked_node_feat[:n_atom,:]
+                masked_in_degree = masked_in_degree[:n_atom]
+                updated_edge_input = updated_edge_input[:n_atom,:n_atom,:]
+                updated_spatial_pos = updated_spatial_pos[:n_atom,:n_atom]
+                spatial_pos_copy = spatial_pos_copy[:n_atom,:n_atom]
+                
+            masked_node_feat[mask] = 0
+            
             masked_in_degree[mask] = 0
        
         
@@ -168,10 +184,10 @@ class MaskPointsDataset(BaseWrapperDataset):
             # updated_adj_tensor = self.adj_tensor[index].clone()
             # updated_adj_tensor[mask_matrix, :] = 0
 
-            updated_edge_input = self.edge_input[index].clone()
+            
             updated_edge_input[mask_matrix, :, :] = 0
 
-            updated_spatial_pos = self.spatial_pos[index].clone()
+            
             updated_spatial_pos[mask] = 0
     
             #  to (n_atom+2, n_atom+2, n_d, 3)
@@ -186,7 +202,7 @@ class MaskPointsDataset(BaseWrapperDataset):
             padded_spatial_pos[1:-1, 1:-1] = updated_spatial_pos
 
             target_spatial_pos = torch.zeros(n_atom+2, n_atom+2)
-            target_spatial_pos[1:-1, 1:-1] = self.spatial_pos[index]
+            target_spatial_pos[1:-1, 1:-1] = spatial_pos_copy
             #
 
             new_item = np.copy(item)

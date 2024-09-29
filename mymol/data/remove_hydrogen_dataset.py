@@ -55,6 +55,70 @@ class RemoveHydrogenDataset(BaseWrapperDataset):
         return self.__cached_item__(index, self.epoch)
 
 
+class RemoveHydrogenDataset2D3D(BaseWrapperDataset):
+    def __init__(
+        self,
+        dataset,
+        atoms,
+        coordinates,
+        # node_feat,
+        # in_degree,
+        # edge_input,
+        # spatial_pos,
+        remove_hydrogen=False,
+        remove_polar_hydrogen=False,
+    ):
+        self.dataset = dataset
+        self.atoms = atoms
+        self.coordinates = coordinates
+        self.remove_hydrogen = remove_hydrogen
+        self.remove_polar_hydrogen = remove_polar_hydrogen
+        # self.node_feat = node_feat
+        # self.in_degree = in_degree
+        # self.edge_input = edge_input
+        # self.spatial_pos = spatial_pos
+        self.set_epoch(None)
+
+    def set_epoch(self, epoch, **unused):
+        super().set_epoch(epoch)
+        self.epoch = epoch
+
+    @lru_cache(maxsize=16)
+    def __cached_item__(self, index: int, epoch: int):
+        dd = self.dataset[index].copy()
+        atoms = dd[self.atoms]
+        coordinates = dd[self.coordinates]
+        # node_feat = dd['x']
+        # in_degree = dd['in_degree']
+        # edge_input = dd['edge_input']
+        # spatial_pos = dd['spatial_pos']
+
+        if self.remove_hydrogen:
+            mask_hydrogen = atoms != "H"
+            atoms = atoms[mask_hydrogen]
+            # node_feat = node_feat[mask_hydrogen]
+            coordinates = coordinates[mask_hydrogen]
+            # in_degree = in_degree[mask_hydrogen]
+            # edge_input = edge_input[mask_hydrogen, :, :]
+            # spatial_pos = spatial_pos[mask_hydrogen]
+        if not self.remove_hydrogen and self.remove_polar_hydrogen:
+            end_idx = 0
+            for i, atom in enumerate(atoms[::-1]):
+                if atom != "H":
+                    break
+                else:
+                    end_idx = i + 1
+            if end_idx != 0:
+                atoms = atoms[:-end_idx]
+                coordinates = coordinates[:-end_idx]
+        dd[self.atoms] = atoms
+        dd[self.coordinates] = coordinates.astype(np.float32)
+        return dd
+
+    def __getitem__(self, index: int):
+        return self.__cached_item__(index, self.epoch)
+
+
 class RemoveHydrogenResiduePocketDataset(BaseWrapperDataset):
     def __init__(self, dataset, atoms, residues, coordinates, remove_hydrogen=True):
         self.dataset = dataset
