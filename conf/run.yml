@@ -79,7 +79,7 @@ finetune_args:
   # dropout: 0.2
   # use_lora: False
   # save_metric: val
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: sider
   # train_with_2d: False
   # train_with_3d: True
@@ -87,12 +87,12 @@ finetune_args:
   # conf_size: 11
   # batch_size: 10
   # learning_rate: 0.0001
-  # val_check_interval: 10
+  # val_check_interval: 20
   # lora_rank: 64
   # epoch: 80
   # dropout: 0.0
   # use_lora: True
-  # save_metric: val
+  # save_metric: loss
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: clintox
@@ -108,7 +108,7 @@ finetune_args:
   # dropout: 0.5
   # use_lora: True
   # save_metric: loss
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best_train_loss_model.ckpt
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: toxcast
   # train_with_2d: False
   # train_with_3d: True
@@ -120,9 +120,9 @@ finetune_args:
   # lora_rank: 64
   # epoch: 80
   # dropout: 0.1
-  # use_lora: False
-  # save_metric: loss
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # use_lora: True
+  # save_metric: val
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: tox21
   # train_with_2d: False
   # train_with_3d: True
@@ -135,21 +135,21 @@ finetune_args:
   # epoch: 80
   # dropout: 0.3
   # use_lora: False
-  # save_metric: val
-  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_0/checkpoints/best-checkpoint.ckpt
-  # task_name: qm8dft
-  # train_with_2d: False
-  # train_with_3d: True
-  # num_classes: 12
-  # conf_size: 11
-  # batch_size: 32
-  # learning_rate: 0.00005
-  # val_check_interval: 400
-  # lora_rank: 32
-  # epoch: 40
-  # dropout: 0.0
-  # save_metric: val
-  # use_lora: False
+  # save_metric: loss
+  model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_1/checkpoints/best-checkpoint.ckpt
+  task_name: qm8dft
+  train_with_2d: False
+  train_with_3d: True
+  num_classes: 12
+  conf_size: 11
+  batch_size: 32
+  learning_rate: 0.00005
+  val_check_interval: 400
+  lora_rank: 32
+  epoch: 40
+  dropout: 0.0
+  save_metric: val
+  use_lora: False
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: bbbp
   # train_with_2d: False
@@ -192,21 +192,21 @@ finetune_args:
   # dropout: 0.1
   # use_lora: False
   # save_metric: val
-  model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
-  task_name: esol
-  train_with_2d: False
-  train_with_3d: True
-  num_classes: 1
-  conf_size: 11
-  batch_size: 64
-  learning_rate: 0.00005
-  val_check_interval: 5
-  lora_rank: 32
-  epoch: 100
-  dropout: 0.2
-  use_lora: True
-  save_metric: val
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
+  # task_name: esol
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 1
+  # conf_size: 11
+  # batch_size: 64
+  # learning_rate: 0.00005
+  # val_check_interval: 5
+  # lora_rank: 32
+  # epoch: 100
+  # dropout: 0.2
+  # use_lora: True
+  # save_metric: val
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: freesolv
   # train_with_2d: False
   # train_with_3d: True
@@ -219,8 +219,8 @@ finetune_args:
   # epoch: 60
   # dropout: 0.2
   # use_lora: True
-  # save_metric: loss
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  # save_metric: val
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: lipo
   # train_with_2d: False
   # train_with_3d: True
@@ -228,12 +228,12 @@ finetune_args:
   # conf_size: 11
   # batch_size: 32
   # learning_rate: 0.00005
-  # val_check_interval: 10
+  # val_check_interval: 20
   # lora_rank: 64
   # epoch: 80
   # dropout: 0.1
   # use_lora: True
-  # save_metric: loss
+  # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best-checkpoint.ckpt
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: bace
@@ -357,7 +357,7 @@ pretrain_3d_args:
   batch_size: 64
   device: cuda
 pretrain_2d_args:
-  dataset_name: zinc
+  dataset_name: unimol2d
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -366,7 +366,7 @@ pretrain_2d_args:
   train_with_2d: True
   train_with_3d: False
   pretrain_model_path:
-  multi_hop_max_dist: 511
+  multi_hop_max_dist: 100
   classification_head_name: 
   only_polar: 0
   noise_type: uniform
@@ -399,5 +399,5 @@ pretrain_2d_args:
   x_norm_loss: 5
   delta_pair_repr_norm_loss: 0.4
   mask_prob: 0.15
-  batch_size: 16
+  batch_size: 8
   device: cuda

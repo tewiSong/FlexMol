@@ -6,6 +6,7 @@ from .normalize_dataset import (
 from .remove_hydrogen_dataset import (
     RemoveHydrogenDataset,
     RemoveHydrogenDataset2D3D,
+    RemoveHydrogenDataset2D,
     RemoveHydrogenResiduePocketDataset,
     RemoveHydrogenPocketDataset,
 )
@@ -37,6 +38,7 @@ from .prepend_and_append_2d_dataset import PrependAndAppend2DDataset
 from .pickle_dataset import PickleDataset, PickleDatasetV2, PickleDatasetV3
 from .pad_2d_dataset import PadEdgeInputDataset, PadSTPDataset
 from .mask_points_dataset_3d import MaskPointsDataset3D
+from .mask_points_dataset_2d import MaskPointsDataset2D
 
 __all__ = ['KeyDataset',
     'ConformerSampleDataset',

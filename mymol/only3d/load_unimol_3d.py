@@ -177,6 +177,8 @@ def load_dataset(dictionary, mask_idx, split, args):
         raw_dataset = Add2DConformerDataset(
             raw_dataset, "smi", "atoms", "coordinates"
         )
+        # print(raw_dataset[0]['atoms'])
+        # print(type(raw_dataset[0]['atoms']))
         smi_dataset = KeyDataset(raw_dataset, "smi")
         dataset = ConformerSampleDataset(
             raw_dataset, coord_seed, "atoms", "coordinates"
@@ -201,6 +203,9 @@ def load_dataset(dictionary, mask_idx, split, args):
         # coordinates = coordinates - coordinates.mean(axis=0)
         dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
         token_dataset = KeyDataset(dataset, "atoms") # return dataset[idx]['atoms']
+        # print('token_dataset')
+        # print(type(token_dataset[0]))
+        # assert 1 == 0
         token_dataset = TokenizeDataset(
             token_dataset, dictionary, max_seq_len=max_seq_len
         )

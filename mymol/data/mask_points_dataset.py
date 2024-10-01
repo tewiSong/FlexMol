@@ -181,18 +181,12 @@ class MaskPointsDataset(BaseWrapperDataset):
 
             mask_matrix = mask[:, None] & mask[None, :]
     
-            # updated_adj_tensor = self.adj_tensor[index].clone()
-            # updated_adj_tensor[mask_matrix, :] = 0
 
-            
             updated_edge_input[mask_matrix, :, :] = 0
 
             
             updated_spatial_pos[mask] = 0
     
-            #  to (n_atom+2, n_atom+2, n_d, 3)
-            # padded_adj_tensor = torch.zeros(n_atom+2, n_atom+2, 3)
-            # padded_adj_tensor[1:-1, 1:-1, :] = updated_adj_tensor
 
             n_d = self.edge_input[index].size(-2)
             padded_edge_input = torch.zeros(n_atom+2, n_atom+2, n_d, 3)
