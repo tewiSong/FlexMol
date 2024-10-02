@@ -136,34 +136,34 @@ finetune_args:
   # dropout: 0.3
   # use_lora: False
   # save_metric: loss
-  model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_1/checkpoints/best-checkpoint.ckpt
-  task_name: qm8dft
-  train_with_2d: False
-  train_with_3d: True
-  num_classes: 12
-  conf_size: 11
-  batch_size: 32
-  learning_rate: 0.00005
-  val_check_interval: 400
-  lora_rank: 32
-  epoch: 40
-  dropout: 0.0
-  save_metric: val
-  use_lora: False
-  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
-  # task_name: bbbp
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_1/checkpoints/best-checkpoint.ckpt
+  # task_name: qm8dft
   # train_with_2d: False
   # train_with_3d: True
-  # num_classes: 2
+  # num_classes: 12
   # conf_size: 11
-  # batch_size: 128
-  # learning_rate: 0.00001
-  # val_check_interval: 5
-  # lora_rank: 64
-  # epoch: 50
+  # batch_size: 32
+  # learning_rate: 0.00005
+  # val_check_interval: 400
+  # lora_rank: 32
+  # epoch: 40
   # dropout: 0.0
-  # use_lora: True
   # save_metric: val
+  # use_lora: False
+  model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/best-checkpoint.ckpt
+  task_name: bbbp
+  train_with_2d: False
+  train_with_3d: True
+  num_classes: 2
+  conf_size: 11
+  batch_size: 128
+  learning_rate: 0.00001
+  val_check_interval: 5
+  lora_rank: 64
+  epoch: 50
+  dropout: 0.0
+  use_lora: True
+  save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: qm7dft
   # train_with_2d: False

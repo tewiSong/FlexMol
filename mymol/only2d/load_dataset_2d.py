@@ -6,7 +6,7 @@
 import os
 import sys
 sys.path.append("/home/stw/plMyMol")
-os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 
 import numpy as np
 from unicore.data import (
@@ -397,7 +397,7 @@ if __name__ == "__main__":
     lmdb_data = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=64, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_2d_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=8, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_2d_fn(batch, dictionary, device))
     # dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0)
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         print(batch)

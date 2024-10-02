@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2" 
 import yaml
 import random
 
@@ -170,7 +170,7 @@ def main():
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
         strategy="ddp",
-        gpus=4,
+        gpus=3,
         num_nodes=1
     )
 

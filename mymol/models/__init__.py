@@ -11,4 +11,5 @@ from .unimol_finetune_decoder_tf import UniMolModel
 # from .conf_gen_mm import UnimolConfGModel
 # from .unimol_pretrain_3donly import UniMolModel
 # from .unimol_pretrain_2donly import UniMolModel
+# from .unimol_pretrain_2donly_noaligh import UniMolModel
 # from .unimol_pretrain_3dwodecoder import UniMolModel

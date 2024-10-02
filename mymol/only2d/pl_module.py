@@ -70,8 +70,8 @@ class MyLightningModule(pl.LightningModule):
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('masked_stp_loss', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('delta_dist_loss', logging_output['delta_dist_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('delta_coord_loss', logging_output['delta_coord_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('delta_dist_loss', logging_output['delta_dist_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('delta_coord_loss', logging_output['delta_coord_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('masked_token_loss', logging_output['masked_token_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         
         return loss
