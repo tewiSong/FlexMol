@@ -1,5 +1,5 @@
 import importlib
-import mymol.run
+import mymol.run_pcqm
 import mymol.data
 import mymol.models
 import mymol.losses

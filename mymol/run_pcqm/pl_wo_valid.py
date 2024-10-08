@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from mymol.run import collate_with2d_fn
+from mymol.run_pcqm import collate_with2d_fn
 import torch
 
 

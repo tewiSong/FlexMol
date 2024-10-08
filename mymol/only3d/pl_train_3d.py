@@ -1,12 +1,12 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 import yaml
 import random
 
 from mymol.only3d import load_dataset
-from mymol.run import Cfg
+from mymol.run_pcqm import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss3D
 from mymol.only3d import MyLightningModule
@@ -174,7 +174,7 @@ def main():
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
         strategy="ddp",
-        gpus=2,
+        gpus=1,
         num_nodes=1
     )
 

@@ -4,7 +4,7 @@ from torch.optim import Adam
 
 from torch.utils.data import DataLoader
 
-from mymol.run import load_dataset, collate_fn, Cfg
+from mymol.run import collate_unimol2d3d_fn, Cfg
 
 
 
@@ -37,18 +37,22 @@ class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
         else:
             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
-class MyLightningModule(pl.LightningModule):
-    def __init__(self, model, loss_fn, train_dataset, val_dataset, lr=1e-3, batch_size=32, dictionary=None, warm_up_steps=10000, cool_down_rate=1.4):
-        super(MyLightningModule, self).__init__()
+class MyLightningModule2d3d(pl.LightningModule):
+    def __init__(self, model, loss_fn, train_dataset, val_dataset,  dictionary, args):
+        super(MyLightningModule2d3d, self).__init__()
         self.model = model
         self.loss_fn = loss_fn
-        self.lr = lr
-        self.batch_size = batch_size
+        self.lr = args.lr
+        self.batch_size = args.batch_size
         self.train_dataset = train_dataset
         self.val_dataset = val_dataset
         self.dictionary = dictionary
-        self.warm_up_steps = warm_up_steps
-        self.cool_down_rate = cool_down_rate
+        self.epochs = args.epoch
+        self.num_workers = args.num_workers
+        self.loss_restruct = args.rec_loss
+        self.power = args.power
+        self.num_batches = len(self.train_dataloader())
+        self.max_iters = self.num_batches * self.epochs
 
 
     def forward(self, masked_tokens, **x):
@@ -58,14 +62,21 @@ class MyLightningModule(pl.LightningModule):
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         # outputs = self(**batch, masked_tokens)
         outputs = self(masked_tokens=masked_tokens, **batch)
-        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
+        weight_loss_restruct = 1.0
+        loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_restruct)
+        # self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('stp_loss', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('node_feat_loss', logging_output['node_feat_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
         return loss
 
     def validation_step(self, batch, batch_idx):
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         outputs = self(masked_tokens=masked_tokens, **batch)
-        val_loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
+        weight_loss_restruct = 1.0
+        val_loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_restruct)
         self.log('val_loss', val_loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
 
     def configure_optimizers(self):
@@ -80,18 +91,18 @@ class MyLightningModule(pl.LightningModule):
         scheduler = PolynomialDecayLR(
             optimizer, 
             max_iters=self.max_iters, 
-            end_learning_rate=self.end_learning_rate, 
+            end_learning_rate=0.0000001, 
             power=self.power
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
 
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
         return dataloader
 
     def val_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
         return dataloader
     
 

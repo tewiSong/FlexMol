@@ -174,11 +174,11 @@ class UniMolModel(BaseUnicoreModel):
             layer.self_attn.out_proj.weight = self.encoder_3d.layers[i].self_attn.out_proj.weight
             layer.self_attn.out_proj.bias = self.encoder_3d.layers[i].self_attn.out_proj.bias
 
-        for i, layer in enumerate(self.decoder_2dto3d_copy.layers):
-            layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers[i].self_attn.in_proj.weight
-            layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers[i].self_attn.in_proj.bias
-            layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers[i].self_attn.out_proj.weight
-            layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers[i].self_attn.out_proj.bias
+        # for i, layer in enumerate(self.decoder_2dto3d_copy.layers):
+        #     layer.self_attn.in_proj.weight = self.decoder_3dto2d.layers[i].self_attn.in_proj.weight
+        #     layer.self_attn.in_proj.bias = self.decoder_3dto2d.layers[i].self_attn.in_proj.bias
+        #     layer.self_attn.out_proj.weight = self.decoder_3dto2d.layers[i].self_attn.out_proj.weight
+        #     layer.self_attn.out_proj.bias = self.decoder_3dto2d.layers[i].self_attn.out_proj.bias
 
 
         
@@ -268,8 +268,8 @@ class UniMolModel(BaseUnicoreModel):
         if not padding_mask.any():
             padding_mask = None
         
-        x_3d_hat = self.embed_tokens_3d(src_tokens)
-        x_3d_hat = self.mlp_3d(x_3d_hat)
+        # x_3d_hat = self.embed_tokens_3d(src_tokens)
+        # x_3d_hat = self.mlp_3d(x_3d_hat)
 
 
      
@@ -407,8 +407,8 @@ class UniMolModel(BaseUnicoreModel):
             # encoder_distance = self.dist_head(encoder_pair_rep_2d)
             # encoder_distance_hat = self.dist_head(delta_decoder_pair_rep_2dto3d)
 
-            if self.args.masked_stp_loss > 0:
-                encoder_stp = self.stp_head(encoder_pair_rep_2d)
+            # if self.args.masked_stp_loss > 0:
+            #     encoder_stp = self.stp_head(encoder_pair_rep_2d)
 
  
 

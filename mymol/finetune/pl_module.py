@@ -2,6 +2,8 @@ import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
+# from mymol.finetune import collate_fn_2d
+from .load_data_2d import collate_fn_2d
 # from .load_data_finetune_2d3d import collate_fn_2d3d
 
 import torch.optim.lr_scheduler as lr_scheduler
@@ -61,22 +63,31 @@ class FinetuneLightningModule(pl.LightningModule):
     def train_dataloader(self):
         if self.train_with_2d and self.train_with_3d:
             dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        else:
+        elif self.train_with_3d:
             dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        else:
+             dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
+       
         return dataloader
 
     def val_dataloader(self):
         if self.train_with_2d and self.train_with_3d:
             dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        else:
+        elif self.train_with_3d:
             dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        else:
+             dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
+       
         return dataloader
     
     def test_dataloader(self):
         if self.train_with_2d and self.train_with_3d:
             dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        else:
+        elif self.train_with_3d:
             dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        else:
+             dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
+       
         return dataloader
 
     def forward(self, classification_head_name, **x):

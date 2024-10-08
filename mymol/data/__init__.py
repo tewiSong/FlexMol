@@ -39,6 +39,7 @@ from .pickle_dataset import PickleDataset, PickleDatasetV2, PickleDatasetV3
 from .pad_2d_dataset import PadEdgeInputDataset, PadSTPDataset
 from .mask_points_dataset_3d import MaskPointsDataset3D
 from .mask_points_dataset_2d import MaskPointsDataset2D
+from .mask_points_dataset_2dv2 import MaskPointsDataset2D_v2
 
 __all__ = ['KeyDataset',
     'ConformerSampleDataset',

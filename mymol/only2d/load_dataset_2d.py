@@ -229,7 +229,7 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
     # else:
     #     split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
     #     raw_dataset = LMDBDataset(split_path)
-    split_path = '/home/stw/dataset/unimol_2d_2m/' + split + '.lmdb'
+    split_path = '/home/stw/dataset/unimol_2d_2m/' + split + '2.lmdb'
     raw_dataset = LMDBDataset(split_path)
     # print(raw_dataset[0])
     noise_type = 'uniform'

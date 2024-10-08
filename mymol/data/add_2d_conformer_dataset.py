@@ -59,10 +59,10 @@ class Add2DConformerDataset2D3D(BaseWrapperDataset):
         return {"atoms": atoms, 
                 "coordinates": coordinates,
                 #
-                "x":self.dataset[index]['x'],
                 "in_degree":self.dataset[index]['in_degree'],
                 "edge_input": self.dataset[index]['edge_input'],
                 "spatial_pos": self.dataset[index]['spatial_pos'],
+                "x":self.dataset[index]['x'],
                 "smi": smi,
                 }
 

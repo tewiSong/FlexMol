@@ -43,7 +43,7 @@ from tqdm import tqdm
 # from torch.utils.data.dataloader import default_collate
 import torch
 from typing import List, NamedTuple
-from mymol.run import Cfg
+from mymol.run_pcqm import Cfg
 from mymol.data import PickleDataset
 
 

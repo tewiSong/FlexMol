@@ -13,6 +13,7 @@ from mymol.models import UniMolModel
 
 from mymol.finetune import load_dataset
 from mymol.finetune import load_dataset_2d3d
+from mymol.finetune import load_dataset_2d
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
@@ -282,11 +283,15 @@ def main():
         lmdb_data_valid = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
         lmdb_data_test = load_dataset_2d3d(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
      
-    else:
+    elif cfg.finetune_args.train_with_3d:
         lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
         lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
         lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
      
+    else:
+        lmdb_data_train = load_dataset_2d(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+        lmdb_data_valid = load_dataset_2d(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+        lmdb_data_test = load_dataset_2d(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
 
     if not cfg.finetune_args.use_lora:
         lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)

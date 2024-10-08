@@ -222,13 +222,15 @@ def load_unimol2d3d_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    if split == 'train':
-        # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
-        split_path = '/home/stw/dataset/unimol_2d3d_4m/train.pkl.gz'
-        raw_dataset = PickleDatasetV3(split_path)
-    else:
-        split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
-        raw_dataset = LMDBDataset(split_path)
+    split_path = '/home/stw/dataset/unimol_2d3d_4m/' + split + '.lmdb'
+    # if split == 'train':
+    #     # # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
+    #     # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.pkl.gz'
+    #     # raw_dataset = PickleDatasetV3(split_path)
+    #     split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
+    # else:
+    #     split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
+    raw_dataset = LMDBDataset(split_path)
     noise_type = 'uniform'
     noise = 1.0
     seed = args.seed

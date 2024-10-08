@@ -1,16 +1,17 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
 import yaml
 import random
 
 from mymol.only2d import load_2d_dataset
+# from mymol.only2d import load_data_token_only
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
 from mymol.only2d import MyLightningModule
 from unicore.data import Dictionary
-from mymol.run import Cfg
+from mymol.run_pcqm import Cfg
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
@@ -105,7 +106,7 @@ def main():
 
         logging.info(f'2d_model_state_dict: {model_state_dict.keys()}')
 
-        my_model.decoder_2dto3d_copy.load_state_dict(my_model.decoder_2dto3d.state_dict())
+        # my_model.decoder_2dto3d_copy.load_state_dict(my_model.decoder_2dto3d.state_dict())
         
         unmatched_params = set(modified_pretrained_params.keys()) - set(model_state_dict.keys())
         if unmatched_params:
@@ -132,6 +133,9 @@ def main():
         if "mlp_2d" in name:
             param.requires_grad = False
         if "encoder_3d" in name:
+            param.requires_grad = False
+
+        if "decoder_2dto3d_copy" in name:
             param.requires_grad = False
 
     for name, param in my_model.named_parameters():
@@ -170,7 +174,7 @@ def main():
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
         strategy="ddp",
-        gpus=3,
+        gpus=2,
         num_nodes=1
     )
 
