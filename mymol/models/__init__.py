@@ -2,6 +2,7 @@
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
 from .transformer_decoder_with_pair import TransformerDecoderWithPair
 from .transformer_decoder_layer import TransformerDecoderLayer
+from .transformer_encoder_layer import TransformerEncoderLayer
 # from .unimol_finetune_wo_decoder import UniMolModelwoDecoder
 # from .unimol_finetue_decoder_ar import UniMolModel
 # from .unimol_origin import UniMolModel

@@ -5,8 +5,8 @@
 
 import os
 import sys
-sys.path.append("/home/stw/plMyMol")
-os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
+sys.path.append("/home/skl/stw/plMyMol")
+# os.environ["CUDA_VISIBLE_DEVICES"] = "2" 
 
 import numpy as np
 from unicore.data import (
@@ -52,7 +52,7 @@ class DictToObject(object):
 class Cfg:
     def __init__(self, file_name):
         # file_path = osp.join('conf', file_name)
-        file_path = '/home/stw/plMyMol/conf/run.yml'
+        file_path = '/home/skl/stw/plMyMol/conf/run.yml'
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             # self.model_args = DictToObject(conf.get('model_args', {}))
@@ -222,14 +222,14 @@ def load_unimol2d3d_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/unimol_2d3d_4m/' + split + '.lmdb'
-    # if split == 'train':
-    #     # # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
-    #     # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.pkl.gz'
-    #     # raw_dataset = PickleDatasetV3(split_path)
-    #     split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
-    # else:
-    #     split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
+    # split_path = '/home/skl/stw/dataset/unimol_2d3d_4m/' + split + '.lmdb'
+    if split == 'train':
+        # # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
+        # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.pkl.gz'
+        # raw_dataset = PickleDatasetV3(split_path)
+        split_path = '/home/skl/stw/dataset/unimol_2d3d_4m/train2000.lmdb'
+    else:
+        split_path = '/home/skl/stw/dataset/unimol_2d3d_4m/valid.lmdb'
     raw_dataset = LMDBDataset(split_path)
     noise_type = 'uniform'
     noise = 1.0

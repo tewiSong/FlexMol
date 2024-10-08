@@ -11,6 +11,25 @@ from unicore.data import BaseWrapperDataset
 from . import data_utils
 
 
+
+def trunc_normal_noise(noise, num_mask):
+            return np.clip(
+                np.random.randn(num_mask, 3) * noise,
+                a_min=-noise * 2.0,
+                a_max=noise * 2.0,
+            )
+
+def normal_noise(noise, num_mask):
+    return np.random.randn(num_mask, 3) * noise
+
+def uniform_noise(noise, num_mask):
+    return np.random.uniform(
+        low=-noise, high=noise, size=(num_mask, 3)
+    )
+
+def zero_noise(num_mask):
+    return 0.0
+
 class MaskPointsDataset(BaseWrapperDataset):
     def __init__(
         self,
@@ -78,20 +97,33 @@ class MaskPointsDataset(BaseWrapperDataset):
             self.weights = weights / weights.sum()
 
         self.epoch = None
+        
+        # if self.noise_type == "trunc_normal":
+        #     self.noise_f = lambda num_mask: np.clip(
+        #         np.random.randn(num_mask, 3) * self.noise,
+        #         a_min=-self.noise * 2.0,
+        #         a_max=self.noise * 2.0,
+        #     )
+        # elif self.noise_type == "normal":
+        #     self.noise_f = lambda num_mask: np.random.randn(num_mask, 3) * self.noise
+        # elif self.noise_type == "uniform":
+        #     self.noise_f = lambda num_mask: np.random.uniform(
+        #         low=-self.noise, high=self.noise, size=(num_mask, 3)
+        #     )
+        # else:
+        #     self.noise_f = lambda num_mask: 0.0
+        
+
+        # Assign the appropriate function based on noise_type
         if self.noise_type == "trunc_normal":
-            self.noise_f = lambda num_mask: np.clip(
-                np.random.randn(num_mask, 3) * self.noise,
-                a_min=-self.noise * 2.0,
-                a_max=self.noise * 2.0,
-            )
+            self.noise_f = trunc_normal_noise
         elif self.noise_type == "normal":
-            self.noise_f = lambda num_mask: np.random.randn(num_mask, 3) * self.noise
+            self.noise_f = normal_noise
         elif self.noise_type == "uniform":
-            self.noise_f = lambda num_mask: np.random.uniform(
-                low=-self.noise, high=self.noise, size=(num_mask, 3)
-            )
+            self.noise_f = uniform_noise
         else:
-            self.noise_f = lambda num_mask: 0.0
+            self.noise_f = zero_noise
+
 
     def set_epoch(self, epoch, **unused):
         super().set_epoch(epoch)
@@ -204,7 +236,7 @@ class MaskPointsDataset(BaseWrapperDataset):
 
             num_mask = mask.astype(np.int32).sum()
             new_coord = np.copy(coord)
-            new_coord[mask, :] += self.noise_f(num_mask)
+            new_coord[mask, :] += self.noise_f(self.noise, num_mask)
 
             if rand_mask is not None:
                 num_rand = rand_mask.sum()

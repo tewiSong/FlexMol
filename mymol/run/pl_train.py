@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
 import yaml
 import random
 
@@ -19,7 +19,7 @@ import torch
 
 
 
-# import multiprocessing as mp
+import multiprocessing as mp
 # mp.set_start_method("fork")
 # mp.set_start_method("spawn")
 
@@ -198,7 +198,7 @@ def main():
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
             strategy="ddp",
-            gpus=2,
+            devices=8,
             num_nodes=1
         )
        
@@ -207,5 +207,6 @@ def main():
     trainer.fit(lightning_module)
 
 if __name__ == '__main__':
+    mp.set_start_method("spawn")
     main()
 

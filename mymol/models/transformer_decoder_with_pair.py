@@ -9,7 +9,6 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from unicore.modules import LayerNorm
 from .transformer_decoder_layer import TransformerDecoderLayer
 
 
@@ -41,14 +40,14 @@ class TransformerDecoderWithPair(nn.Module):
         self.max_seq_len = max_seq_len
         self.embed_dim = embed_dim
         self.attention_heads = attention_heads
-        self.emb_layer_norm = LayerNorm(self.embed_dim)
+        self.emb_layer_norm = nn.LayerNorm(self.embed_dim)
         if not post_ln:
-            self.final_layer_norm = LayerNorm(self.embed_dim)
+            self.final_layer_norm = nn.LayerNorm(self.embed_dim)
         else:
             self.final_layer_norm = None
 
         if not no_final_head_layer_norm:
-            self.final_head_layer_norm = LayerNorm(attention_heads)
+            self.final_head_layer_norm = nn.LayerNorm(attention_heads)
         else:
             self.final_head_layer_norm = None
 

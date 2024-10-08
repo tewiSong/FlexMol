@@ -11,7 +11,7 @@ import torch.nn.functional as F
 from unicore import utils
 from torch import nn
 from .mh_attn_with_causal_mask import SelfMultiheadAttention, CrossMultiheadAttention
-from unicore.modules import LayerNorm
+
 
 class TransformerDecoderLayer(nn.Module):
     """
@@ -48,7 +48,7 @@ class TransformerDecoderLayer(nn.Module):
         )
 
         # layer norm associated with the self attention layer
-        self.self_attn_layer_norm = LayerNorm(self.embed_dim)
+        self.self_attn_layer_norm = nn.LayerNorm(self.embed_dim)
 
         self.encoder_attn = CrossMultiheadAttention(
             self.embed_dim,
@@ -57,11 +57,11 @@ class TransformerDecoderLayer(nn.Module):
         )
 
         # layer norm associated with the self attention layer
-        self.encoder_attn_layer_norm = LayerNorm(self.embed_dim)
+        self.encoder_attn_layer_norm = nn.LayerNorm(self.embed_dim)
 
         self.fc1 = nn.Linear(self.embed_dim, ffn_embed_dim)
         self.fc2 = nn.Linear(ffn_embed_dim, self.embed_dim)
-        self.final_layer_norm = LayerNorm(self.embed_dim)
+        self.final_layer_norm = nn.LayerNorm(self.embed_dim)
         self.post_ln = post_ln
 
 

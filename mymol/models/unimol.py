@@ -7,12 +7,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from unicore import utils
-from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
-from unicore.modules import LayerNorm, init_bert_params
+# from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
+from unicore.modules import init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
-from typing import Dict, Any, List
 from torch import nn
-from unicore.modules import TransformerEncoderLayer, TransformerDecoderLayer
+# from unicore.modules import TransformerEncoderLayer, TransformerDecoderLayer
+from .transformer_encoder_layer import TransformerEncoderLayer
+from .transformer_decoder_layer import TransformerDecoderLayer
 from .transformer_decoder_with_pair import TransformerDecoderWithPair
 
 import torch.nn.init as init
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 # @register_model("unimol")
-class UniMolModel(BaseUnicoreModel):
+class UniMolModel(nn.Module):
     @staticmethod
     def add_args(parser):
         """Add model-specific arguments to the parser."""
@@ -818,7 +819,7 @@ class MaskLMHead(nn.Module):
         super().__init__()
         self.dense = nn.Linear(embed_dim, embed_dim)
         self.activation_fn = utils.get_activation_fn(activation_fn)
-        self.layer_norm = LayerNorm(embed_dim)
+        self.layer_norm = nn.LayerNorm(embed_dim)
 
         if weight is None:
             weight = nn.Linear(embed_dim, output_dim, bias=False).weight

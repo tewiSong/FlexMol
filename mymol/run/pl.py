@@ -5,11 +5,20 @@ from torch.optim import Adam
 from torch.utils.data import DataLoader
 
 from mymol.run import collate_unimol2d3d_fn, Cfg
+from unicore.data import Dictionary
 
 
 
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
+
+dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
+
+def collate_fn_wrapper(batch):
+        return collate_unimol2d3d_fn(batch, dictionary)
+
+
 
 class PolynomialDecayLR(_LRScheduler):
     def __init__(self, optimizer, max_iters, end_learning_rate=0.0, power=1.0, last_epoch=-1):
@@ -79,6 +88,8 @@ class MyLightningModule2d3d(pl.LightningModule):
         val_loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_restruct)
         self.log('val_loss', val_loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
 
+    
+
     def configure_optimizers(self):
         # return Adam(self.parameters(), lr=self.lr)
         optimizer = Adam(filter(lambda p: p.requires_grad, self.model.parameters()), 
@@ -98,11 +109,27 @@ class MyLightningModule2d3d(pl.LightningModule):
 
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
+        # dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
+        dataloader = DataLoader(
+            self.train_dataset, 
+            batch_size=self.batch_size, 
+            shuffle=True, 
+            num_workers=self.num_workers, 
+            collate_fn=collate_fn_wrapper,
+            pin_memory=False
+        )
         return dataloader
 
     def val_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
+        # dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_unimol2d3d_fn(batch, self.dictionary))
+        dataloader = DataLoader(
+            self.val_dataset, 
+            batch_size=self.batch_size, 
+            shuffle=False, 
+            num_workers=self.num_workers, 
+            collate_fn=collate_fn_wrapper,
+            pin_memory=False
+        )
         return dataloader
     
 

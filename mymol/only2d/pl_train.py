@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
 import yaml
 import random
 
@@ -11,7 +11,7 @@ from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
 from mymol.only2d import MyLightningModule
 from unicore.data import Dictionary
-from mymol.run_pcqm import Cfg
+from mymol.run import Cfg
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
@@ -20,9 +20,9 @@ import torch
 
 
 
-# import multiprocessing as mp
+import multiprocessing as mp
 # mp.set_start_method("fork")
-# mp.set_start_method("spawn")
+mp.set_start_method("spawn")
 
 
 class SaveConfigCallback(Callback):
@@ -174,7 +174,7 @@ def main():
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
         strategy="ddp",
-        gpus=2,
+        gpus=8,
         num_nodes=1
     )
 
