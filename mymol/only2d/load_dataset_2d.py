@@ -5,8 +5,8 @@
 
 import os
 import sys
-sys.path.append("/home/stw/plMyMol")
-os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
+sys.path.append("/home/skl/stw/plMyMol")
+os.environ["CUDA_VISIBLE_DEVICES"] = "0" 
 
 import numpy as np
 from unicore.data import (
@@ -23,13 +23,10 @@ from unicore.data import (
     RawArrayDataset,
 )
 from mymol.data import *
-# from mymol.data import Add2DConformerDataset2D3D
-# from mymol.data import ConformerSample2D3DDataset
-from mymol.data import RemoveHydrogenDataset2D
-from mymol.data import MaskPointsDataset2D
-
-
-
+import lmdb
+import pickle
+from mymol.data import PickleDatasetV2
+from mymol.data import CroppingDataset2D
 
 from torch.utils.data import Dataset, DataLoader
 from torch.nn.utils.rnn import pad_sequence
@@ -40,6 +37,8 @@ from typing import List, NamedTuple
 # from mymol.run import Cfg
 import yaml
 import os.path as osp
+# from mymol.run_pcqm import collate_with2d_fn
+from mymol.data import MaskPointsDataset2D
 
 class DictToObject(object):
     def __init__(self, d):
@@ -52,7 +51,7 @@ class DictToObject(object):
 class Cfg:
     def __init__(self, file_name):
         # file_path = osp.join('conf', file_name)
-        file_path = '/home/stw/plMyMol/conf/run.yml'
+        file_path = '/home/skl/stw/plMyMol/conf/run.yml'
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             # self.model_args = DictToObject(conf.get('model_args', {}))
@@ -66,7 +65,7 @@ class Cfg:
 # from functools import lru_cache
 # from . import BaseWrapperDataset
 
-# class TokenizeDataset2D(Dataset):
+# class TokenizeDataset2D(BaseWrapperDataset):
 #     def __init__(
 #         self,
 #         dataset: torch.utils.data.Dataset,
@@ -222,23 +221,30 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
+    # split_path = '/home/stw/dataset/pcqm4m_2d3d_train.lmdb'
+    # split_path = '/home/stw/dataset/pcqm_2d3d/train.lmdb'
+    # raw_dataset = LMDBDataset(split_path)
+    # split_path = '/home/stw/dataset/pcqm_2d3d/split_train.lmdb'
     # if split == 'train':
-    #     # split_path = '/home/stw/dataset/unimol_2d3d_4m/train.lmdb'
-    #     split_path = '/home/stw/dataset/unimol_2d_2m/train.lmdb'
-    #     raw_dataset = PickleDatasetV3(split_path)
-    # else:
-    #     split_path = '/home/stw/dataset/unimol_pretrain/valid.lmdb'
+    #     split_path = '/home/stw/dataset/pcqm_2d3d/' + split + '_2m.lmdb'
     #     raw_dataset = LMDBDataset(split_path)
-    split_path = '/home/stw/dataset/unimol_2d_2m/' + split + '2.lmdb'
+    # else:
+    #     split_path = '/home/stw/dataset/pcqm_2d3d/valid_2m.pkl'
+    #     raw_dataset = PickleDatasetV2(split_path)
+    # split_path = '/home/stw/dataset/pcqm_2d3d/' + split + '_2m.lmdb'
+    # split_path = '/home/stw/dataset/pcqm_2d3d/' + split + '_2m.lmdb'
+    # split_path = '/home/stw/dataset/pcqm2d/train1378.lmdb'
+    # split_path = '/home/stw/dataset/zinc_2d_2m/zinc2m.lmdb'
+    # split_path = '/home/stw/dataset/unimol_2d_2m/train2.lmdb'
+    split_path = '/home/skl/stw/dataset/unimol_2d_2m/train.lmdb'
+    # split_path = '/home/skl/stw/dataset/unimol_2d_1.5m/train.lmdb'
+    # split_path = '/home/skl/stw/dataset/unimol_2d_1m/train.lmdb'
     raw_dataset = LMDBDataset(split_path)
-    # print(raw_dataset[0])
     noise_type = 'uniform'
     noise = 1.0
     seed = args.seed
     max_atoms = args.max_atoms
     max_seq_len = 512
-    remove_hydrogen = args.remove_hydrogen
-    remove_polar_hydrogen = args.remove_polar_hydrogen
 
     
 
@@ -246,39 +252,16 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
     mask_prob = 0.15
 
     def one_dataset(raw_dataset, coord_seed, mask_seed):
-
-        # raw_dataset = Add2DConformerDataset2D3D(
-        #     raw_dataset, "smi", "atoms", "coordinates"
-        # )
+   
         smi_dataset = KeyDataset(raw_dataset, "smi")
-        # print(raw_dataset[0]['atoms'])
-        # print(type(raw_dataset[0]['atoms']))
-       
-        dataset = RemoveHydrogenDataset2D(
-            raw_dataset,
-            "atoms",
-            # "coordinates",
-            # "node_feat",
-            # "in_degree",
-            # "edge_input",
-            # "spatial_pos",
-            remove_hydrogen,
-            remove_polar_hydrogen,
+        dataset = CroppingDataset2D(
+            raw_dataset, seed, "atoms", max_atoms
         )
-
-        # print(dataset[0]['atoms'])
-        # print(type(dataset[0]['atoms']))
-
-        # dataset = CroppingDataset(
-        #     dataset, seed, "atoms", "coordinates", max_atoms
-        # )
         
 
         # coordinates = coordinates - coordinates.mean(axis=0)
         # dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
         token_dataset = KeyDataset(dataset, "atoms") # return dataset[idx]['atoms']
-        # print('token_dataset')
-        # print(type(token_dataset[0]))
         token_dataset = TokenizeDataset(
             token_dataset, dictionary, max_seq_len=max_seq_len
         )
@@ -293,13 +276,12 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
         edge_input_dataset = KeyDataset(dataset, "edge_input")
         spatial_pos_dataset = KeyDataset(dataset, "spatial_pos")
         node_feat_dataset = KeyDataset(dataset, "x")
+        # node_feat_dataset = KeyDataset(dataset, "node_feat")
         in_degree_dataset = KeyDataset(dataset, "in_degree")
         
         # token_edge_index_dataset = TokenizeDataset2D(
         #     edge_index_dataset, dictionary, max_seq_len=max_seq_len
         # )
-        # print('token_dataset')
-        # print(token_dataset[0])
         expand_dataset = MaskPointsDataset2D(
             token_dataset,
             # coord_dataset,
@@ -327,12 +309,13 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
 
         encoder_token_dataset = KeyDataset(expand_dataset, "atoms")
         encoder_target_dataset = KeyDataset(expand_dataset, "targets")
-        encoder_coord_dataset = KeyDataset(expand_dataset, "coordinates")
+        # encoder_coord_dataset = KeyDataset(expand_dataset, "coordinates")
         # encoder_adj_feat_dataset = KeyDataset(expand_dataset, "adj_tensor")
         encoder_edge_input_dataset = KeyDataset(expand_dataset, "edge_input")
         encoder_spatial_pos_dataset = KeyDataset(expand_dataset,"spatial_pos")
         target_spatial_pos = KeyDataset(expand_dataset,"target_spatial_pos")
         encoder_node_feat = KeyDataset(expand_dataset,"x")
+        # encoder_node_feat = KeyDataset(expand_dataset,"node_feat")
         encoder_in_degree = KeyDataset(expand_dataset,"in_degree")
 
         src_dataset = PrependAndAppend(
@@ -347,8 +330,8 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
         encoder_in_degree = PrependAndAppend(
             encoder_in_degree, dictionary.bos(), dictionary.eos()
         )
-        encoder_coord_dataset = PrependAndAppend(encoder_coord_dataset, 0.0, 0.0)
-        encoder_distance_dataset = DistanceDataset(encoder_coord_dataset)
+        # encoder_coord_dataset = PrependAndAppend(encoder_coord_dataset, 0.0, 0.0)
+        # encoder_distance_dataset = DistanceDataset(encoder_coord_dataset)
         # src_dataset[0]=tensor([ 1,  4,  4,  4,  4,  4,  4,  4, 30,  4,  4,  4,  4,  4,  4,  4,  5, 30, 6,  2]) # mask_idx=30
         edge_type = EdgeTypeDataset(src_dataset, len(dictionary)) # edge_type=len(dictionary)=31 edge_type[0].shape=[20,20] max<=31*31
         # coord_dataset = FromNumpyDataset(coord_dataset) #shape=[18,3]
@@ -382,7 +365,7 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     cfg = Cfg("run.yml")
     cfg.pretrain_args.seed = 1
@@ -397,7 +380,7 @@ if __name__ == "__main__":
     lmdb_data = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
     
     device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=8, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_2d_fn(batch, dictionary, device))
+    dataloader = DataLoader(lmdb_data, batch_size=64, shuffle=False, num_workers=0, collate_fn=lambda batch: collate_2d_fn(batch, dictionary, device))
     # dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0)
     for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
         print(batch)

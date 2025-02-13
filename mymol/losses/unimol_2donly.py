@@ -93,10 +93,10 @@ class UniMolLoss2D(nn.Module):
         # ) = model(**sample[input_key], encoder_masked_tokens=masked_tokens)
         (
             logits_encoder, # num_atom, len_dict
-            # encoder_distance_mm,
-            # encoder_distance_hat,
-            # cood_attn_probs_mm,
-            # cood_attn_probs_hat,
+            encoder_distance_mm,
+            encoder_distance_hat,
+            cood_attn_probs_mm,
+            cood_attn_probs_hat,
             x_norm,
             delta_encoder_pair_rep_norm,
             encoder_stp,
@@ -125,17 +125,17 @@ class UniMolLoss2D(nn.Module):
         }
         # print('masked_token_loss=================')
         # print(masked_token_loss)
-        # if self.args.mask_delta_coord_loss > 0 and cood_attn_probs_mm is not None:
-        #     loss_delta_coord = stable_mse_loss(cood_attn_probs_mm, cood_attn_probs_hat) 
-        #     loss += loss_delta_coord * self.args.mask_delta_coord_loss
-        #     logging_output["delta_coord_loss"] = loss_delta_coord.data
+        if self.args.mask_delta_coord_loss > 0 and cood_attn_probs_mm is not None:
+            loss_delta_coord = stable_mse_loss(cood_attn_probs_mm, cood_attn_probs_hat) 
+            loss += loss_delta_coord * self.args.mask_delta_coord_loss
+            logging_output["delta_coord_loss"] = loss_delta_coord.data
             # print('loss_delta_coord===================')
             # print(loss_delta_coord)
         
-        # if self.args.masked_delta_dist_loss > 0 and encoder_distance_mm is not None:
-        #     loss_delta_dist = stable_mse_loss(encoder_distance_mm, encoder_distance_hat) 
-        #     loss += loss_delta_dist * self.args.masked_delta_dist_loss
-        #     logging_output["delta_dist_loss"] = loss_delta_dist.data
+        if self.args.masked_delta_dist_loss > 0 and encoder_distance_mm is not None:
+            loss_delta_dist = stable_mse_loss(encoder_distance_mm, encoder_distance_hat) 
+            loss += loss_delta_dist * self.args.masked_delta_dist_loss
+            logging_output["delta_dist_loss"] = loss_delta_dist.data
             # print('loss_delta_dist======================')
             # print(loss_delta_dist)
 

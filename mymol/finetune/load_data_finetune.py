@@ -132,7 +132,7 @@ def load_dataset(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
+    split_path = '/home/skl/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen

@@ -1,11 +1,11 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "2,3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,7" 
 import yaml
 import random
 
-from mymol.run_pcqm import load_dataset, load_pcqm_dataset, Cfg
+from mymol.run_pcqm import load_pcqm_dataset, Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
 from mymol.run_pcqm import MyLightningModule
@@ -19,10 +19,22 @@ import torch
 
 
 
-# import multiprocessing as mp
+import multiprocessing as mp
 # mp.set_start_method("fork")
 # mp.set_start_method("spawn")
 
+
+class SaveModelAtEpoch(Callback):
+    def __init__(self, epoch):
+        super().__init__()
+        self.epoch = epoch
+
+    def on_train_epoch_end(self, trainer, pl_module):
+        if trainer.current_epoch == self.epoch:
+            # Save model after the specified epoch
+            filename = f'checkpoint-epoch-{self.epoch + 1}.ckpt'  # Epochs are zero-indexed
+            trainer.save_checkpoint(filename)
+            print(f'Saved checkpoint at epoch {self.epoch + 1}')
 
 class SaveConfigCallback(Callback):
     def on_save_checkpoint(self, trainer, pl_module, checkpoint):
@@ -66,7 +78,7 @@ def main():
     # Initialize dataset
     # data_dir = osp.join('data', cfg.pretrain_args.dataset)
     # processed_path = osp.join(data_dir, 'processed')
-    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_args.only_polar > 0:
@@ -138,12 +150,12 @@ def main():
         logging.error(f'Error when loading 3d model: {e}')
 
 
-    if cfg.pretrain_args.dataset_name == 'unimol':
-        lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
-        lmdb_data_valid = load_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_args)
-        lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, lr=cfg.pretrain_args.learning_rate, batch_size=cfg.pretrain_args.batch_size, dictionary=dictionary, warm_up_steps=cfg.pretrain_args.warm_up_steps, cool_down_rate=cfg.pretrain_args.cooldown_rate)
+    if cfg.pretrain_args.do_valid is True:
+        lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
+        lmdb_data_valid = load_pcqm_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_args)
+        lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid,  dictionary=dictionary, args=cfg.pretrain_args)
 
-    elif cfg.pretrain_args.dataset_name == 'pcqm':
+    else:
         lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
         lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_args)
 
@@ -153,22 +165,33 @@ def main():
     
 
     if cfg.pretrain_args.init_checkpoint:
-        logger = TensorBoardLogger('tb_logs', name='my_mol', version=13)
+        # logger = TensorBoardLogger('tb_logs', name='my_mol', version=13)
+        # lr_monitor = LearningRateMonitor(logging_interval='step')
+        # checkpoint_callback = ModelCheckpoint(
+        #     monitor='val_loss',
+        #     dirpath='./tb_logs/my_mol/version_13/checkpoints',
+        #     mode='min',
+        #     save_top_k=1,
+        #     verbose=True,
+        #     filename='best-checkpoint'
+        # )
+       
+        logging.info(f"Resuming training from checkpoint: {cfg.pretrain_args.init_checkpoint}")
+        # Load the checkpoint during Trainer initialization
         lr_monitor = LearningRateMonitor(logging_interval='step')
         checkpoint_callback = ModelCheckpoint(
-            monitor='val_loss',
-            dirpath='./tb_logs/my_mol/version_13/checkpoints',
+            monitor='val_loss',  # or 'train_loss' based on your monitoring metrics
+            dirpath='/home/stw/plMyMol/tb_logs/pcqm2m/version_6/checkpoints',
             mode='min',
             save_top_k=1,
             verbose=True,
             filename='best-checkpoint'
         )
-       
-        logging.info('init checkpoint')
+        logging.info('inited checkpoint')
         trainer = pl.Trainer(
             max_epochs=10,
             accelerator='gpu',
-            resume_from_checkpoint=cfg.pretrain_args.init_checkpoint,
+            resume_from_checkpoint='/home/stw/plMyMol/tb_logs/pcqm2m/version_6/checkpoints/best-checkpoint.ckpt',
             val_check_interval=cfg.pretrain_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
@@ -181,40 +204,65 @@ def main():
         # set_logger(cfg.pretrain_args)
         lr_monitor = LearningRateMonitor(logging_interval='step')
         # config_callback = SaveConfigCallback()
-        if cfg.pretrain_args.dataset_name == 'unimol':
-            checkpoint_callback = ModelCheckpoint(
+
+        # checkpoint_callback = CustomModelCheckpoint(save_every_epoch_after=8)
+        if cfg.pretrain_args.do_valid is True:
+            # checkpoint_callback = ModelCheckpoint(
+            #     monitor='val_loss',
+            #     mode='min',
+            #     save_top_k=1,
+            #     verbose=True,
+            #     filename='best-checkpoint'
+            # ) 
+            checkpoint_callback_best = ModelCheckpoint(
                 monitor='val_loss',
                 mode='min',
                 save_top_k=1,
                 verbose=True,
                 filename='best-checkpoint'
-            ) 
-            trainer = pl.Trainer(
-                max_epochs=cfg.pretrain_args.epoch,
-                gradient_clip_val=1.0,
-                gradient_clip_algorithm='norm',
-                accelerator='gpu',
-                val_check_interval=cfg.pretrain_args.val_check_interval,
-                callbacks=[checkpoint_callback, lr_monitor],
-                logger=logger,
-                strategy="ddp"
             )
-        elif cfg.pretrain_args.dataset_name == 'pcqm':
-            # checkpoint_callback = ModelCheckpoint(
-            #     monitor='train_loss',
-            #     mode='min',
-            #     save_top_k=1,
-            #     verbose=True,
-            #     filename='best-checkpoint'
-            # )
-            checkpoint_callback = CustomModelCheckpoint(save_every_epoch_after=8)
+
+            # Callback to save the last model at the end of training
+            checkpoint_callback_last = ModelCheckpoint(
+                save_last=True,
+                verbose=True,
+                filename='last-checkpoint'
+            )
             trainer = pl.Trainer(
                 max_epochs=cfg.pretrain_args.epoch,
                 gradient_clip_val=1.0,
                 gradient_clip_algorithm='norm',
                 accelerator=cfg.pretrain_args.device,
                 # accelerator='cpu',
-                callbacks=[checkpoint_callback, lr_monitor],
+                callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
+                logger=logger,
+                strategy="ddp",
+                gpus=2,
+                num_nodes=1
+            )
+
+
+        else:
+            checkpoint_callback_best = ModelCheckpoint(
+                    monitor='train_loss',
+                    mode='min',
+                    save_top_k=1,
+                    verbose=True,
+                    filename='best-checkpoint'
+                ) 
+            checkpoint_callback_last = ModelCheckpoint(
+                save_last=True,
+                verbose=True,
+                filename='last-checkpoint'
+            )
+            # checkpoint_callback_at_epoch_6 = SaveModelAtEpoch(6)
+            trainer = pl.Trainer(
+                max_epochs=cfg.pretrain_args.epoch,
+                gradient_clip_val=1.0,
+                gradient_clip_algorithm='norm',
+                accelerator=cfg.pretrain_args.device,
+                # accelerator='cpu',
+                callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
                 logger=logger,
                 strategy="ddp",
                 gpus=2,
@@ -225,5 +273,6 @@ def main():
     trainer.fit(lightning_module)
 
 if __name__ == '__main__':
+    mp.set_start_method("spawn")
     main()
 

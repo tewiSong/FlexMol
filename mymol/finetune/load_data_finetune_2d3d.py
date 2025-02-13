@@ -158,7 +158,7 @@ def load_dataset_2d3d(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '../dataset/finetune_2d3d/' + task + '/' + split + '.pkl'
+    split_path = '/home/skl/stw/dataset/finetune_2d3d/' + task + '/' + split + '.pkl'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -169,6 +169,9 @@ def load_dataset_2d3d(dictionary, task, split, args):
 
     # dataset = LMDBDataset(split_path)
     dataset = PickleDataset(split_path)
+
+    print('=============173============')
+    print(dataset[0])
 
     if split == 'train':
         tgt_dataset = KeyDataset(dataset, "target")
@@ -185,21 +188,28 @@ def load_dataset_2d3d(dictionary, task, split, args):
         tgt_dataset = KeyDataset(dataset, "target")
         smi_dataset = KeyDataset(dataset, "smi")
 
-    dataset = RemoveHydrogenDataset(
-        dataset,
-        "atoms",
-        "coordinates",
-        remove_hydrogen,
-        remove_polar_hydrogen,
-    )
-
+    # dataset = RemoveHydrogenDataset(
+    #     dataset,
+    #     "atoms",
+    #     "coordinates",
+    #     remove_hydrogen,
+    #     remove_polar_hydrogen,
+    # )
+    print('-----------195----------')
+    print(dataset[0])
     dataset = CroppingDataset(
         dataset, seed, "atoms", "coordinates", max_atoms
     )
     dataset = NormalizeDataset(dataset, "coordinates", normalize_coord=True)
+    print('---------200-----------')
+    print(dataset[0])
     src_dataset = KeyDataset(dataset, "atoms")
     in_degree_dataset = KeyDataset(dataset, "in_degree")
-    node_feat_dataset = KeyDataset(dataset, "node_feat")
+    # node_feat_dataset = KeyDataset(dataset, "node_feat")
+    print("=========203===========")
+    node_feat_dataset = KeyDataset(dataset, "x")
+    print(node_feat_dataset[0])
+    print("=========205===========")
     src_dataset = TokenizeDataset(
         src_dataset, dictionary, max_seq_len=max_seq_len
     )

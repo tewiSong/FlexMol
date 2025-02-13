@@ -1,7 +1,9 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
+
+os.environ["CUDA_VISIBLE_DEVICES"] = "3,4" 
+
 import yaml
 import random
 
@@ -66,7 +68,7 @@ def main():
     # Initialize dataset
     # data_dir = osp.join('data', cfg.pretrain_args.dataset)
     # processed_path = osp.join(data_dir, 'processed')
-    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_args.only_polar > 0:

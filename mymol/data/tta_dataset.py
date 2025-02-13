@@ -38,6 +38,7 @@ class TTADataset(BaseWrapperDataset):
             "target": target,
             #
             # "node_feat":self.dataset[smi_idx]['x'],
+            # "x":self.dataset[smi_idx]['x'],
             # "in_degree":self.dataset[smi_idx]['in_degree'],
             # "edge_input": self.dataset[smi_idx]['edge_input'],
             # "spatial_pos": self.dataset[smi_idx]['spatial_pos'],

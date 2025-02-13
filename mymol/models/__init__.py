@@ -6,8 +6,9 @@ from .transformer_encoder_layer import TransformerEncoderLayer
 # from .unimol_finetune_wo_decoder import UniMolModelwoDecoder
 # from .unimol_finetue_decoder_ar import UniMolModel
 # from .unimol_origin import UniMolModel
-from .unimol import UniMolModel
-# from .unimol_finetune_decoder_tf import UniMolModel
+# from .unimol import UniMolModel
+# from .unimol_norm import UniMolModel
+from .unimol_finetune_decoder_tf import UniMolModel
 # from .conf_gen import UnimolConfGModel
 # from .conf_gen_mm import UnimolConfGModel
 # from .unimol_pretrain_3donly import UniMolModel

@@ -176,7 +176,7 @@ def load_dataset(dictionary, split, args):
     Args:
         split (str): name of the data scoure (e.g., bppp)
     """
-    split_path = '/home/stw/dataset/conformation_generation/qm9/' +  split + ".lmdb"
+    split_path = '/home/skl/stw/dataset/conformation_generation/drugs/' +  split + ".lmdb"
     max_seq_len = 512
     dataset = LMDBDataset(split_path)
     smi_dataset = KeyDataset(dataset, "smi")

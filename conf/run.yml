@@ -1,5 +1,5 @@
 pretrain_args:
-  dataset_name: unimol2d3d
+  dataset_name: pcqm_2048dim
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -10,7 +10,7 @@ pretrain_args:
   init_2d_expert_path: tb_logs/pcqm/version_71/checkpoints/best-checkpoint.ckpt
   init_3d_expert_path: tb_logs/pcqm/version_68/checkpoints/best-checkpoint.ckpt
   val_check_interval: 50
-  multi_hop_max_dist: 100
+  multi_hop_max_dist: 200
   classification_head_name: 
   masked_token_loss: 2
   masked_coord_loss: 5
@@ -22,7 +22,7 @@ pretrain_args:
   only_polar: 0
   noise_type: uniform
   noise: 1.0
-  batch_size: 8
+  batch_size: 16
   eval_batch_size: 64
   encoder_pair_ffn_embed_dim: 128
   lr: 0.00003
@@ -34,15 +34,17 @@ pretrain_args:
   cooldown_rate: 1.4
   temperature: 0.2
   cs_loss: 2.0
+  # cs_loss: 0.0
   rec_loss: 1.5
+  # rec_loss: 0.0
   nf_loss: 10
-  encoder_layers: 8
-  decoder_layers: 8
+  encoder_layers: 4
+  decoder_layers: 4
   max_steps: 100000000
   epoch: 30
   dropout: 0.1
   valid_steps: 10000
-  num_workers: 8
+  num_workers: 0
   init_checkpoint:
   task_name:
   wd: 0.0001
@@ -67,35 +69,51 @@ finetune_args:
   max_atoms: 256
   multi_hop_max_dist: 500
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: hiv
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 2
   # conf_size: 11
-  # batch_size: 16
-  # learning_rate: 0.00002
-  # val_check_interval: 2000
-  # lora_rank: 32
-  # epoch: 6
-  # dropout: 0.2
-  # use_lora: False
+  # batch_size: 20
+  # learning_rate: 0.00001
+  # val_check_interval: 400
+  # lora_rank: 64
+  # epoch: 8
+  # dropout: 0.3
+  # use_lora: True
   # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_6/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: sider
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 27
   # conf_size: 11
-  # batch_size: 10
-  # learning_rate: 0.0001
+  # batch_size: 16
+  # learning_rate: 0.0002
   # val_check_interval: 20
   # lora_rank: 64
   # epoch: 80
   # dropout: 0.0
   # use_lora: True
-  # save_metric: loss
+  # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: clintox
   # train_with_2d: False
   # train_with_3d: True
@@ -107,82 +125,188 @@ finetune_args:
   # lora_rank: 64
   # epoch: 100
   # dropout: 0.5
-  # use_lora: False
+  # use_lora: True
   # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_0/checkpoints/best-checkpoint.ckpt
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol4m_3d/best-checkpoint_3d_4m.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v195/best_train_loss_model_195.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: toxcast
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 617
   # conf_size: 11
   # batch_size: 64
-  # learning_rate: 0.00005
+  # learning_rate: 0.00001
   # val_check_interval: 32
   # lora_rank: 64
   # epoch: 80
-  # dropout: 0.1
+  # dropout: 0.2
   # use_lora: True
   # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
-  # task_name: tox21
-  # train_with_2d: False
-  # train_with_3d: True
-  # num_classes: 12
-  # conf_size: 11
-  # batch_size: 50
-  # learning_rate: 0.00003
-  # val_check_interval: 32
-  # lora_rank: 64
-  # epoch: 80
-  # dropout: 0.3
-  # use_lora: False
-  # save_metric: val
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol4m_3d/best-checkpoint_3d_4m.ckpt
+  # model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_6/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: /home/skl/s
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
-  # task_name: qm8dft
-  # train_with_2d: False
-  # train_with_3d: True
-  # num_classes: 12
-  # conf_size: 11
-  # batch_size: 32
-  # learning_rate: 0.00005
-  # val_check_interval: 400
-  # lora_rank: 32
-  # epoch: 40
-  # dropout: 0.0
-  # save_metric: val
-  # use_lora: False
-  model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_13/checkpoints/best-checkpoint.ckpt
-  task_name: bbbp
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_6/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
+  task_name: qm8dft
   train_with_2d: True
-  train_with_3d: False
-  num_classes: 2
+  train_with_3d: True
+  num_classes: 12
   conf_size: 11
-  batch_size: 128
-  learning_rate: 0.00001
-  val_check_interval: 5
-  lora_rank: 64
-  epoch: 50
+  batch_size: 32
+  learning_rate: 0.00005
+  val_check_interval: 400
+  lora_rank: 32
+  epoch: 40
   dropout: 0.0
-  use_lora: False
   save_metric: val
+  use_lora: True
+  # model_path: /home/stw/plMyMol/tb_logs/unimol2d/version_13/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_4/checkpoints/epoch6.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_5/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_4/checkpoints/epoch=29-step=6334890.ckpt
+  # model_path: tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_aligh/version_4/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=0-step=83334
+  # model_path: tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=0-step=41667.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt  73.03
+  # model_path: tb_logs/unimol3d_on_v5_ep0/version_0/checkpoints/best-checkpoint.ckpt 70.90
+  # model_path: tb_logs/unimol3d_on_v6_ep0/version_0/checkpoints/best-checkpoint.ckpt 71.10
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt 67.014
+  # model_path: tb_logs/unimol3d_on_v8_ep0/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_4/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v183_6m-8m/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_layer6/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_nonrec/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_noncs/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v68/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt # 2d1m
+  # model_path: tb_logs/unimol3d_on_4layer/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_10/checkpoints/epoch=1-step=41668.ckpt # 0.5m
+  # model_path: tb_logs/unimol2d_1.5m/version_0/checkpoints/epoch=0-step=62500.ckpt
+  # model_path: tb_logs/unimol2d_1.5m/version_0/checkpoints/epoch=1-step=125000.ckpt
+  # model_path: tb_logs/unimol2d_1.5m/version_0/checkpoints/epoch=2-step=187500.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_1/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  # moddel_path: tb_logs/unimol3d_512dim/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_1024dim/version_0/checkpoints/best-checkpoint.ckpt
+  # task_name: bbbp
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 2
+  # conf_size: 11
+  # batch_size: 128
+  # learning_rate: 0.00001
+  # val_check_interval: 5
+  # lora_rank: 64
+  # epoch: 50
+  # dropout: 0.0
+  # use_lora: True
+  # save_metric: val
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_4/checkpoints/epoch=29-step=6334890.ckpt
+  # model_path: tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_aligh/version_4/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_aligh/version_4/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_3/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_3/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=1-step=166668.ckpt'
+  # model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt  # good
+  # model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=10-step=916674 # 70.13
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_layer6/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_nonrec/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_noncs/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt # 2d1m
+  # model_path: tb_logs/unimol2d/version_10/checkpoints/epoch=1-step=41668.ckpt # 0.5m
+  # model_path: tb_logs/unimol3d_on_4layer/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_8/checkpoints/epoch=0-step=41667.ckpt # 2d1m
+  # model_path: tb_logs/unimol2d_1.5m/version_0/checkpoints/epoch=0-step=62500.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_1/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_512dim/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: qm7dft
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 1
   # conf_size: 11
   # batch_size: 32
-  # learning_rate: 0.00008
+  # learning_rate: 0.00005
   # val_check_interval: 50
   # lora_rank: 64
   # epoch: 100
   # dropout: 0.0
-  # use_lora: False
+  # use_lora: True
+  # save_metric: val
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # task_name: tox21
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 12
+  # conf_size: 11
+  # batch_size: 64
+  # learning_rate: 0.00004
+  # val_check_interval: 32
+  # lora_rank: 64
+  # epoch: 80
+  # dropout: 0.2
+  # use_lora: True
   # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v183/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v195/best_train_loss_model_195.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpts
   # task_name: muv
   # train_with_2d: False
   # train_with_3d: True
@@ -198,34 +322,80 @@ finetune_args:
   # save_metric: val
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v183/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v195/best_train_loss_model_195.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: pcba
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 128
   # conf_size: 11
   # batch_size: 16
-  # learning_rate: 0.00005
+  # learning_rate: 0.00004
   # val_check_interval: 10000
   # lora_rank: 64
   # epoch: 25
   # dropout: 0.1
-  # use_lora: False
+  # use_lora: True
   # save_metric: val
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_5/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol4m_3d/best-checkpoint_3d_4m.ckpt
+  # model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=0-step=83334
+  # model_path: tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=0-step=41667.ckpt
+  # model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
   # task_name: esol
   # train_with_2d: False
   # train_with_3d: True
   # num_classes: 1
   # conf_size: 11
-  # batch_size: 64
-  # learning_rate: 0.00005
-  # val_check_interval: 5
+  # batch_size: 128
+  # learning_rate: 0.00003
+  # val_check_interval: 2
   # lora_rank: 32
   # epoch: 100
   # dropout: 0.2
   # use_lora: True
-  # save_metric: val
-  # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
+  # save_metric: loss
+  # # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d_aligh/version_5/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: tb_logs/unimol2d/version_3/checkpoints/epoch=0-step=83334.ckpt  # 3.0253
+  # model_path: tb_logs/unimol2d/version_3/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol4m_3d/best-checkpoint_3d_4m.ckpt
+  # model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=3-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=10-step=916674.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_9/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt
   # task_name: freesolv
   # train_with_2d: False
   # train_with_3d: True
@@ -237,9 +407,18 @@ finetune_args:
   # lora_rank: 64
   # epoch: 60
   # dropout: 0.2
-  # use_lora: True
-  # save_metric: val
+  # use_lora: False
+  # save_metric: loss
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=4-step=208335.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt  0.6270
   # task_name: lipo
   # train_with_2d: False
   # train_with_3d: True
@@ -256,20 +435,69 @@ finetune_args:
   # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best-checkpoint.ckpt
   # model_path: /home/stw/plMyMol/tb_logs/unimol2m/version_1/checkpoints/best-checkpoint.ckpt
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
-  # task_name: bace
-  # train_with_2d: False
-  # train_with_3d: True
-  # num_classes: 2
-  # conf_size: 11
-  # batch_size: 64
-  # learning_rate: 0.00005
-  # val_check_interval: 5
-  # lora_rank: 64
-  # epoch: 60
-  # dropout: 0.1
-  # use_lora: False
-  # save_metric: valid
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol4m_3d/best-checkpoint_3d_4m.ckpt
+  # model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=3-step=333336.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=4-step=416670.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_7/checkpoints/epoch=5-step=500004.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_9/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt  84.002
+  # model_path: tb_logs/unimol3d_on_v5_ep0/version_0/checkpoints/best-checkpoint.ckpt  80.9
+  # model_path: tb_logs/unimol3d_on_v6_ep0/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v8_ep0/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_1/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v7_ep0/version_4/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_layer6/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_nonrec/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_noncs/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_4layer/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_v68/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d/version_8/checkpoints/epoch=1-step=83334.ckpt # 2d1m
+  # model_path: tb_logs/unimol3d_on_4layer/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_1/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_400hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  # moddel_path: tb_logs/unimol3d_512dim/version_0/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/unimol3d_1024dim/version_0/checkpoints/best-checkpoint.ckpt
+  task_name: bace
+  train_with_2d: False
+  train_with_3d: True
+  num_classes: 2
+  conf_size: 11
+  batch_size: 64
+  learning_rate: 0.00005
+  val_check_interval: 5
+  lora_rank: 64
+  epoch: 60
+  dropout: 0.1
+  use_lora: True
+  save_metric: val
   # model_path: tb_logs/unimol2m_origin/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=0-step=83334.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_2/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=4-step=208335.ckpt
+  # model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d_1m_on_3d/version_3/checkpoints/epoch=2-step=125001.ckpt
+  # model_path: tb_logs/unimol3d_on_2d1m/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_layer6/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_nonrec/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_noncs/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_on_4layer/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_1/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol2d_nodecoder/version_2/checkpoints/epoch=1-step=166668.ckpt
+  # model_path: tb_logs/unimol3d_200hop/version_0/checkpoints/best-checkpoint.ckpt
+  # model_path: tb_logs/unimol3d_512dim/version_0/checkpoints/best-checkpoint.ckpt
   # task_name: qm9dft
   # train_with_2d: False
   # train_with_3d: True
@@ -302,7 +530,7 @@ generation_args:
   do_validate: True
   do_test: True
   init_checkpoint:
-  encoder_layers: 15
+  encoder_layers: 8
   decoder_layers: 8
   power: 1.0
   save_steps: 10000
@@ -318,11 +546,14 @@ generation_args:
   multi_hop_max_dist: 500
   train_with_3d: True
   train_with_2d: False
-  model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
-  gen_task_name: qm9
+  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
+  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt
+  model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  gen_task_name: drug
   learning_rate: 0.00002
   conf_size: 11
-  batch_size: 128
+  batch_size: 64
   val_check_interval: 100
   epoch: 55
   dropout: 0.0
@@ -332,7 +563,7 @@ generation_args:
   masked_coord_loss: 1
   masked_dist_loss: 1
 pretrain_3d_args:
-  dataset_name: unimol2m_origin
+  dataset_name: unimol3d_1024dim
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -359,15 +590,30 @@ pretrain_3d_args:
   encoder_layers: 8
   decoder_layers: 8
   max_steps: 100000000
-  epoch: 30
+  epoch: 10
   dropout: 0.1
   valid_steps: 10000
   num_workers: 8
   init_checkpoint:
   task_name:
   wd: 0.0001
-  # pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
-  pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_3/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_3/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_9/checkpoints/epoch=1-step=166668.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_9/checkpoints/epoch=0-step=83334.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=0-step=41667.ckpt
+  # pretrain_model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=0-step=83334.ckpt
+  # pretrain_model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
+  # pretrain_model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=0-step=83334.ckpt
+  # pretrain_model_path: tb_logs/pcqm_norec/version_1/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/pcqm_layer6/version_0/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/pcqm_nocs/version_4/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/unimol2d3d/4layer/best-checkpoint_4layer.ckpt
+  # pretrain_model_path: tb_logs/unimol2d3d/v68/best-checkpoint_68.ckpt
+  # pretrain_model_path: tb_logs/pcqm_200hop/version_2/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/pcqm_400hop/version_3/checkpoints/best-checkpoint.ckpt
+  pretrain_model_path: tb_logs/pcqm_1024dim/version_0/checkpoints/best-checkpoint.ckpt
   masked_token_loss: 2
   masked_coord_loss: 5
   masked_dist_loss: 10
@@ -378,7 +624,7 @@ pretrain_3d_args:
   batch_size: 64
   device: cuda
 pretrain_2d_args:
-  dataset_name: unimol2d
+  dataset_name: unimol2d_200hop
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -387,7 +633,7 @@ pretrain_2d_args:
   train_with_2d: True
   train_with_3d: False
   pretrain_model_path:
-  multi_hop_max_dist: 100
+  multi_hop_max_dist: 128
   classification_head_name: 
   only_polar: 0
   noise_type: uniform
@@ -412,13 +658,19 @@ pretrain_2d_args:
   init_checkpoint:
   task_name:
   wd: 0.0001
-  pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_183/checkpoints/best-checkpoint222.ckpt
-  masked_token_loss: 0.8
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_4/checkpoints/epoch28.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v183/best-checkpoint.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
+  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v195/best_train_loss_model_195.ckpt
+  # pretrain_model_path: tb_logs/unimol1m_183/version_1/checkpoints/best-checkpoint.ckpt
+  # pretrain_model_path: tb_logs/pcqm_2donly/version_3/checkpoints/best-checkpoint.ckpt
+  pretrain_model_path: tb_logs/pcqm_200hop/version_2/checkpoints/best-checkpoint.ckpt
+  masked_token_loss: 2
   mask_delta_coord_loss: 1
   masked_delta_dist_loss: 1
   masked_stp_loss: 1
-  x_norm_loss: 8
-  delta_pair_repr_norm_loss: 0.5
+  x_norm_loss: 3
+  delta_pair_repr_norm_loss: 3
   mask_prob: 0.10
   batch_size: 8
   device: cuda

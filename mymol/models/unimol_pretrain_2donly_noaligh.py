@@ -208,6 +208,7 @@ class UniMolModel(BaseUnicoreModel):
         self.spatial_pos_encoder = nn.Embedding(num_spatial, args.encoder_attention_heads, padding_idx=0)
         init.xavier_uniform_(self.spatial_pos_encoder.weight)
         self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
+        # self.edge_dis_encoder = nn.Embedding(200 * K * K, 1)
         init.xavier_uniform_(self.edge_dis_encoder.weight)
 
  

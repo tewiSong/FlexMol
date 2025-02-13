@@ -330,6 +330,8 @@ class UniMolModel(nn.Module):
             self.spatial_pos_encoder = nn.Embedding(num_spatial, args.encoder_attention_heads, padding_idx=0)
             init.xavier_uniform_(self.spatial_pos_encoder.weight)
             self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
+            # self.edge_dis_encoder = nn.Embedding(400 * K * K, 1)
+            # self.edge_dis_encoder = nn.Embedding(128 * K * K, 1)
             init.xavier_uniform_(self.edge_dis_encoder.weight)
 
         if self.args.train_with_3d:
@@ -701,8 +703,9 @@ class UniMolModel(nn.Module):
                 attn_probs = self.pair2coord_proj(delta_encoder_pair_rep_mm)
                 coord_update = delta_pos / atom_num * attn_probs
                 # Mask padding
-                pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
-                coord_update = coord_update * pair_coords_mask.unsqueeze(-1)
+                if padding_mask is not None:
+                    pair_coords_mask = (1 - padding_mask.float()).unsqueeze(-1) * (1 - padding_mask.float()).unsqueeze(1)
+                    coord_update = coord_update * pair_coords_mask.unsqueeze(-1)
                 #
                 coord_update = torch.sum(coord_update, dim=2)
                 encoder_coord = coords_emb + coord_update
@@ -1021,9 +1024,11 @@ class GaussianLayer(nn.Module):
 
 # @register_model_architecture("unimol", "unimol")
 def base_architecture(args):
-    args.encoder_layers = getattr(args, "encoder_layers", 8)
+    args.encoder_layers = getattr(args, "encoder_layers", 4)
     args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 512)
+    # args.encoder_embed_dim = getattr(args, "encoder_embed_dim", 256)
     args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 2048)
+    # args.encoder_ffn_embed_dim = getattr(args, "encoder_ffn_embed_dim", 512)
     args.encoder_attention_heads = getattr(args, "encoder_attention_heads", 64)
     args.dropout = getattr(args, "dropout", 0.1)
     args.emb_dropout = getattr(args, "emb_dropout", 0.1)

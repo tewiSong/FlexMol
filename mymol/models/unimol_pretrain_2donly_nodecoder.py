@@ -407,8 +407,8 @@ class UniMolModel(BaseUnicoreModel):
             # encoder_distance = self.dist_head(encoder_pair_rep_2d)
             # encoder_distance_hat = self.dist_head(delta_decoder_pair_rep_2dto3d)
 
-            # if self.args.masked_stp_loss > 0:
-            #     encoder_stp = self.stp_head(encoder_pair_rep_2d)
+            if self.args.masked_stp_loss > 0:
+                encoder_stp = self.stp_head(encoder_pair_rep_2d)
 
  
 

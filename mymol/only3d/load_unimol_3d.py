@@ -153,10 +153,13 @@ def load_dataset(dictionary, mask_idx, split, args):
     # else:
     #     split_path = '/home/stw/dataset/unimol_3d_2m/train_20000.lmdb'
     if split == 'train':
-        split_path = '/home/stw/dataset/unimol_3d_2m/' + split + '.pkl'
+        # split_path = '/home/skl/stw/dataset/unimol_3d_2m/' + split + '.pkl'
+        split_path = '/home/skl/stw/dataset/unimol_3d_6m-8m/train.pkl'
+        # split_path = '/home/skl/stw/dataset/unimol_3d_1m/train.pkl'
         raw_dataset = PickleDatasetV2(split_path)
     else:
-        split_path = '/home/stw/dataset/unimol_3d_2m/valid.lmdb'
+        # split_path = '/home/stw/dataset/unimol_3d_2m/valid.lmdb'
+        split_path = '/home/skl/stw/dataset/unimol_pretrain/valid.lmdb'
         raw_dataset = LMDBDataset(split_path)
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen

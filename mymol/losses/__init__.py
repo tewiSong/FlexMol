@@ -10,4 +10,5 @@ from .reg_loss import FinetuneSmoothMAELoss, FinetuneMSELoss
 from .cross_entropy import FinetuneCrossEntropyLoss, MultiTaskBCELoss
 from .conf_gen import MolConfGLoss
 from .unimol_3donly import UniMolLoss3D
-from .unimol_2donly import UniMolLoss2D
+# from .unimol_2donly import UniMolLoss2D
+from .unimol_2donly_noaligh import UniMolLoss2D

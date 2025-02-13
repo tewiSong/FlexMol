@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
+os.environ["CUDA_VISIBLE_DEVICES"] = "7" 
 import yaml
 import random
 
@@ -173,8 +173,9 @@ def main():
         accelerator=cfg.pretrain_3d_args.device,
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp",
+        strategy=None,
         gpus=1,
+        devices=1,
         num_nodes=1
     )
 

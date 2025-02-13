@@ -16,6 +16,7 @@ from .tta_dataset import (
 )
 from .cropping_dataset import (
     CroppingDataset,
+    CroppingDataset2D,
     CroppingPocketDataset,
     CroppingResiduePocketDataset,
     CroppingPocketDockingPoseDataset,

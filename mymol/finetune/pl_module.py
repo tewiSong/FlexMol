@@ -4,7 +4,7 @@ from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
 # from mymol.finetune import collate_fn_2d
 from .load_data_2d import collate_fn_2d
-# from .load_data_finetune_2d3d import collate_fn_2d3d
+from .load_data_finetune_2d3d import collate_fn_2d3d
 
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
