@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from unicore import utils
-from unicore.modules import LayerNorm, init_bert_params
+from unicore.modules import init_bert_params
 from .transformer_encoder_with_pair import TransformerEncoderWithPair
 from typing import Dict, Any, List
 from torch import nn
@@ -678,7 +678,7 @@ class MaskLMHead(nn.Module):
         super().__init__()
         self.dense = nn.Linear(embed_dim, embed_dim)
         self.activation_fn = utils.get_activation_fn(activation_fn)
-        self.layer_norm = LayerNorm(embed_dim)
+        self.layer_norm = nn.LayerNorm(embed_dim)
 
         if weight is None:
             weight = nn.Linear(embed_dim, output_dim, bias=False).weight

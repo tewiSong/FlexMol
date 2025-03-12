@@ -47,23 +47,6 @@ from mymol.run_pcqm import Cfg
 from mymol.data import PickleDataset
 
 
-# class RawLabelDataset(Dataset):
-#     def __init__(self, labels):
-#         super().__init__()
-#         self.labels = labels
-    
-#     # @lru_cache(maxsize=16)
-#     def __getitem__(self, index):
-#         self.labels[index] = tuple(x + 1 for x in self.labels[index])
-#         return self.labels[index]
-
-#     def __len__(self):
-#         return len(self.labels)
-
-#     def collater(self, samples):
-#         return torch.tensor(samples)
-
-
 
     
 def collate_tokens_2d(

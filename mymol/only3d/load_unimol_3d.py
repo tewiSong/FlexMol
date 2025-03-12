@@ -154,7 +154,7 @@ def load_dataset(dictionary, mask_idx, split, args):
     #     split_path = '/home/stw/dataset/unimol_3d_2m/train_20000.lmdb'
     if split == 'train':
         # split_path = '/home/skl/stw/dataset/unimol_3d_2m/' + split + '.pkl'
-        split_path = '/home/skl/stw/dataset/unimol_3d_6m-8m/train.pkl'
+        split_path = '/home/skl/stw/dataset/unimol_3d_1m/train.pkl'
         # split_path = '/home/skl/stw/dataset/unimol_3d_1m/train.pkl'
         raw_dataset = PickleDatasetV2(split_path)
     else:

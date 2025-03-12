@@ -7,7 +7,6 @@ import torch
 import torch.nn.functional as F
 import pandas as pd
 import numpy as np
-from unicore import metrics
 # from unicore.losses import UnicoreLoss, register_loss
 from torch import nn
 
@@ -83,9 +82,7 @@ class FinetuneMSELoss(nn.Module):
         # loss_sum = sum(log['loss'] for log in logging_outputs)
         sample_size = sum(log['sample_size'] for log in logging_outputs)
         # we divide by log(2) to convert the loss from base e to base 2
-        # metrics.log_scalar(
-        #     "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-        # )
+  
         if "valid" in split or "test" in split:
             predicts = torch.cat([log['predict'] for log in logging_outputs], dim=0)
             if predicts.size(-1) == 1:
@@ -109,13 +106,7 @@ class FinetuneMSELoss(nn.Module):
                 agg_mae = np.abs(df["predict"] - df["target"]).mean()
                 agg_mse = ((df["predict"] - df["target"]) ** 2).mean()
 
-                # metrics.log_scalar(f"{split}_mae", mae, sample_size, round=3)
-                # metrics.log_scalar(f"{split}_mse", mse, sample_size, round=3)
-                # metrics.log_scalar(f"{split}_agg_mae", agg_mae, sample_size, round=3)
-                # metrics.log_scalar(f"{split}_agg_mse", agg_mse, sample_size, round=3)
-                # metrics.log_scalar(
-                #     f"{split}_agg_rmse", np.sqrt(agg_mse), sample_size, round=4
-                # )
+             
                 return np.sqrt(agg_mse)
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
@@ -176,34 +167,6 @@ class FinetuneSmoothMAELoss(FinetuneMSELoss):
 
         return loss
 
-    # @staticmethod
-    # def reduce_metrics(logging_outputs, split="valid") -> None:
-    #     """Aggregate logging outputs from data parallel training."""
-    #     loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-    #     sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
-    #     # we divide by log(2) to convert the loss from base e to base 2
-    #     metrics.log_scalar(
-    #         "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-    #     )
-    #     if "valid" in split or "test" in split:
-    #         num_task = logging_outputs[0].get("num_task", 0)
-    #         conf_size = logging_outputs[0].get("conf_size", 0)
-    #         y_true = (
-    #             torch.cat([log.get("target", 0) for log in logging_outputs], dim=0)
-    #             .view(-1, conf_size, num_task)
-    #             .cpu()
-    #             .numpy()
-    #             .mean(axis=1)
-    #         )
-    #         y_pred = (
-    #             torch.cat([log.get("predict") for log in logging_outputs], dim=0)
-    #             .view(-1, conf_size, num_task)
-    #             .cpu()
-    #             .numpy()
-    #             .mean(axis=1)
-    #         )
-    #         agg_mae = np.abs(y_pred - y_true).mean(axis=0).mean(axis=1)
-    #         metrics.log_scalar(f"{split}_agg_mae", agg_mae, sample_size, round=4)
     
     def reduce_metrics(self, logging_outputs, split="valid", conf_size=11):
         loss_sum = sum(log['loss'].float().cpu() for log in logging_outputs)

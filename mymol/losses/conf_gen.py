@@ -6,7 +6,6 @@
 import torch
 import torch.nn.functional as F
 import numpy as np
-from unicore import metrics
 from scipy.spatial.transform import Rotation as R
 from torch import nn
 
@@ -89,39 +88,17 @@ class MolConfGLoss(nn.Module):
 
         return distance_loss, coord_loss
 
-    @staticmethod
-    # def reduce_metrics(logging_outputs, split="valid") -> None:
-    #     """Aggregate logging outputs from data parallel training."""
-    #     loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-    #     sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
-
-    #     metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=5)
-    #     distance_loss = sum(log.get("distance_loss", 0) for log in logging_outputs)
-    #     if distance_loss > 0:
-    #         metrics.log_scalar(
-    #             "distance_loss", distance_loss / sample_size, sample_size, round=5
-    #         )
-    #     coord_loss = sum(log.get("coord_loss", 0) for log in logging_outputs)
-    #     if coord_loss > 0:
-    #         metrics.log_scalar(
-    #             "coord_loss", coord_loss / sample_size, sample_size, round=5
+  
     #         )
     def reduce_metrics(logging_outputs, split="valid") -> None:
         """Aggregate logging outputs from data parallel training."""
         loss_sum = sum(log["loss"] for log in logging_outputs)
         sample_size = sum(log["sample_size"] for log in logging_outputs)
 
-        metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=5)
         distance_loss = sum(log["distance_loss"] for log in logging_outputs)
-        if distance_loss > 0:
-            metrics.log_scalar(
-                "distance_loss", distance_loss / sample_size, sample_size, round=5
-            )
+       
         coord_loss = sum(log["coord_loss"] for log in logging_outputs)
-        if coord_loss > 0:
-            metrics.log_scalar(
-                "coord_loss", coord_loss / sample_size, sample_size, round=5
-            )
+    
         logging_output = {
             "loss": loss.data,
             "distance_loss": distance_loss / sample_size,

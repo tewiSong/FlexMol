@@ -6,71 +6,13 @@ import math
 import torch
 import torch.nn.functional as F
 import pandas as pd
-from unicore import metrics
-from unicore.losses import UnicoreLoss, register_loss
 # from unicore.losses.cross_entropy import CrossEntropyLoss
-from sklearn.metrics import roc_auc_score, precision_score, recall_score, f1_score
+from sklearn.metrics import roc_auc_score
 import numpy as np
 import warnings
 from torch import nn
 
-# # @register_loss("cross_entropy")
-# class CrossEntropyLoss(nn.Module):
-#     def __init__(self):
-#         super().__init__()
 
-#     def forward(self, model, sample, reduce=True):
-#         """Compute the loss for the given sample.
-
-#         Returns a tuple with three elements:
-#         1) the loss
-#         2) the sample size, which is used as the denominator for the gradient
-#         3) logging outputs to display while training
-#         """
-#         net_output = model(**sample["net_input"])
-#         loss = self.compute_loss(model, net_output, sample, reduce=reduce)
-#         sample_size = sample["target"].size(0)
-#         logging_output = {
-#             "loss": loss.data,
-#             "bsz": sample["target"].size(0),
-#             "sample_size": sample_size,
-#         }
-#         return loss, sample_size, logging_output
-
-#     def compute_loss(self, model, net_output, sample, reduce=True):
-#         lprobs = F.log_softmax(net_output.float(), dim=-1)
-#         lprobs = lprobs.view(-1, lprobs.size(-1))
-#         target = sample['target'].view(-1)
-#         loss = F.nll_loss(
-#             lprobs,
-#             target,
-#             reduction="sum" if reduce else "none",
-#         )
-#         return loss
-
-#     @staticmethod
-#     def reduce_metrics(logging_outputs, split='valid') -> None:
-#         """Aggregate logging outputs from data parallel training."""
-#         loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-#         sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
-
-#         # we divide by log(2) to convert the loss from base e to base 2
-#         metrics.log_scalar(
-#             "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-#         )
-
-#     @staticmethod
-#     def logging_outputs_can_be_summed(is_train) -> bool:
-#         """
-#         Whether the logging outputs returned by `forward` can be summed
-#         across workers prior to calling `reduce_metrics`. Setting this
-#         to True will improves distributed training speed.
-#         """
-#         return True
-
-
-
-# @register_loss("finetune_cross_entropy")
 class FinetuneCrossEntropyLoss(nn.Module):
     def __init__(self):
         super().__init__()
@@ -122,63 +64,18 @@ class FinetuneCrossEntropyLoss(nn.Module):
         )
         return loss
 
-    # @staticmethod
-    # def reduce_metrics(logging_outputs, split="valid") -> None:
-    #     """Aggregate logging outputs from data parallel training."""
-    #     loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
-    #     sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
-    #     # we divide by log(2) to convert the loss from base e to base 2
-    #     metrics.log_scalar(
-    #         "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-    #     )
-    #     if "valid" in split or "test" in split:
-    #         acc_sum = sum(
-    #             sum(log.get("prob").argmax(dim=-1) == log.get("target"))
-    #             for log in logging_outputs
-    #         )
-    #         probs = torch.cat([log.get("prob") for log in logging_outputs], dim=0)
-    #         metrics.log_scalar(
-    #             f"{split}_acc", acc_sum / sample_size, sample_size, round=3
-    #         )
-    #         if probs.size(-1) == 2:
-    #             # binary classification task, add auc score
-    #             targets = torch.cat(
-    #                 [log.get("target", 0) for log in logging_outputs], dim=0
-    #             )
-    #             smi_list = [
-    #                 item for log in logging_outputs for item in log.get("smi_name")
-    #             ]
-    #             df = pd.DataFrame(
-    #                 {
-    #                     "probs": probs[:, 1].cpu(),
-    #                     "targets": targets.cpu(),
-    #                     "smi": smi_list,
-    #                 }
-    #             )
-    #             auc = roc_auc_score(df["targets"], df["probs"])
-    #             df = df.groupby("smi").mean()
-    #             agg_auc = roc_auc_score(df["targets"], df["probs"])
-    #             metrics.log_scalar(f"{split}_auc", auc, sample_size, round=3)
-    #             metrics.log_scalar(f"{split}_agg_auc", agg_auc, sample_size, round=4)
-
     @staticmethod
     def reduce_metrics(logging_outputs, split="valid", conf_size=11):
         """Aggregate logging outputs from data parallel training."""
         loss_sum = sum(log['loss'] for log in logging_outputs)
         sample_size = sum(log['sample_size'] for log in logging_outputs)
-        # we divide by log(2) to convert the loss from base e to base 2
-        # metrics.log_scalar(
-        #     "loss", loss_sum / sample_size / math.log(2), sample_size, round=3
-        # )
         if "valid" in split or "test" in split:
             acc_sum = sum(
                 sum(log['prob'].argmax(dim=-1) == log.get("target"))
                 for log in logging_outputs
             )
             probs = torch.cat([log['prob'] for log in logging_outputs], dim=0)
-            metrics.log_scalar(
-                f"{split}_acc", acc_sum / sample_size, sample_size, round=3
-            )
+           
             if probs.size(-1) == 2:
                 # binary classification task, add auc score
                 targets = torch.cat(
@@ -197,8 +94,6 @@ class FinetuneCrossEntropyLoss(nn.Module):
                 auc = roc_auc_score(df["targets"], df["probs"])
                 df = df.groupby("smi").mean()
                 agg_auc = roc_auc_score(df["targets"], df["probs"])
-                # metrics.log_scalar(f"{split}_auc", auc, sample_size, round=3)
-                # metrics.log_scalar(f"{split}_agg_auc", agg_auc, sample_size, round=4)
                 return agg_auc
 
     @staticmethod

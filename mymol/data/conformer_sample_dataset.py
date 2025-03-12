@@ -4,8 +4,9 @@
 
 import numpy as np
 from functools import lru_cache
-from unicore.data import BaseWrapperDataset
 from . import data_utils
+from unicore.data import BaseWrapperDataset
+
 
 
 class ConformerSampleDataset(BaseWrapperDataset):
@@ -17,7 +18,6 @@ class ConformerSampleDataset(BaseWrapperDataset):
         self.set_epoch(None)
 
     def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
         self.epoch = epoch
 
     @lru_cache(maxsize=16)

@@ -4,9 +4,9 @@
 
 import numpy as np
 from functools import lru_cache
-from unicore.data import BaseWrapperDataset
 from rdkit import Chem
 from rdkit.Chem import AllChem
+from unicore.data import BaseWrapperDataset
 
 
 class Add2DConformerDataset(BaseWrapperDataset):
@@ -18,8 +18,7 @@ class Add2DConformerDataset(BaseWrapperDataset):
         self.set_epoch(None)
 
     def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
-        self.epoch = epoch
+        self.epoch = epoch  
 
     @lru_cache(maxsize=16)
     def __cached_item__(self, index: int, epoch: int):
@@ -34,18 +33,16 @@ class Add2DConformerDataset(BaseWrapperDataset):
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)
 
-
 class Add2DConformerDataset2D3D(BaseWrapperDataset):
     def __init__(self, dataset, smi, atoms, coordinates):
-        self.dataset = dataset
+        super().__init__(dataset)  
         self.smi = smi
         self.atoms = atoms
         self.coordinates = coordinates
         self.set_epoch(None)
 
     def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
-        self.epoch = epoch
+        self.epoch = epoch  
 
     @lru_cache(maxsize=16)
     def __cached_item__(self, index: int, epoch: int):
@@ -55,16 +52,15 @@ class Add2DConformerDataset2D3D(BaseWrapperDataset):
         coordinates_2d = smi2_2Dcoords(smi)
         coordinates = self.dataset[index][self.coordinates]
         coordinates.append(coordinates_2d)
-        # return {"smi": smi, "atoms": atoms, "coordinates": coordinates}
-        return {"atoms": atoms, 
-                "coordinates": coordinates,
-                #
-                "in_degree":self.dataset[index]['in_degree'],
-                "edge_input": self.dataset[index]['edge_input'],
-                "spatial_pos": self.dataset[index]['spatial_pos'],
-                "x":self.dataset[index]['x'],
-                "smi": smi,
-                }
+        return {
+            "atoms": atoms,
+            "coordinates": coordinates,
+            "in_degree": self.dataset[index]['in_degree'],
+            "edge_input": self.dataset[index]['edge_input'],
+            "spatial_pos": self.dataset[index]['spatial_pos'],
+            "x": self.dataset[index]['x'],
+            "smi": smi,
+        }
 
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)
@@ -74,7 +70,7 @@ def smi2_2Dcoords(smi):
     mol = AllChem.AddHs(mol)
     AllChem.Compute2DCoords(mol)
     coordinates = mol.GetConformer().GetPositions().astype(np.float32)
-    len(mol.GetAtoms()) == len(
+    assert len(mol.GetAtoms()) == len(
         coordinates
-    ), "2D coordinates shape is not align with {}".format(smi)
+    ), f"2D coordinates shape is not align with {smi}"
     return coordinates

@@ -6,6 +6,7 @@ from functools import lru_cache
 from unicore.data import BaseWrapperDataset
 
 
+
 class KeyDataset(BaseWrapperDataset):
     def __init__(self, dataset, key):
         self.dataset = dataset

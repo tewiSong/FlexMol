@@ -6,7 +6,6 @@ import yaml
 import random
 
 from mymol.only2d import load_2d_dataset
-# from mymol.only2d import load_data_token_only
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
 from mymol.only2d import MyLightningModule

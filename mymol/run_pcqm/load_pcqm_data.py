@@ -11,17 +11,13 @@ os.environ["CUDA_VISIBLE_DEVICES"] = "2"
 
 import numpy as np
 from unicore.data import (
-    RightPadDataset2D,
     Dictionary,
     NestedDictionaryDataset,
     AppendTokenDataset,
     PrependTokenDataset,
-    RightPadDataset,
-    EpochShuffleDataset,
     TokenizeDataset,
     # RightPadDataset2D,
     FromNumpyDataset,
-    RawArrayDataset,
 )
 from mymol.data import *
 import lmdb

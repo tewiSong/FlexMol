@@ -1,12 +1,9 @@
 import torch
 from functools import lru_cache
-from unicore.data import UnicoreDataset
 
-
-class FromStrLabelDataset(UnicoreDataset):
+class FromStrLabelDataset:
     def __init__(self, labels):
-        super().__init__()
-        self.labels = labels
+        self.labels = labels  
 
     @lru_cache(maxsize=16)
     def __getitem__(self, index):

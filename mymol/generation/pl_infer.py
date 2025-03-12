@@ -9,9 +9,6 @@ import os
 import sys
 import pickle
 import torch
-from unicore import checkpoint_utils, distributed_utils, options, utils
-from unicore.logging import progress_bar
-from unicore import tasks
 import argparse
 from mymol.generation import load_dataset
 from torch.utils.data import DataLoader
@@ -75,22 +72,12 @@ def main():
     if use_cuda:
         torch.cuda.set_device(args.device_id)
 
-    # if args.distributed_world_size > 1:
-    #     data_parallel_world_size = distributed_utils.get_data_parallel_world_size()
-    #     data_parallel_rank = distributed_utils.get_data_parallel_rank()
-    # else:
-    #     data_parallel_world_size = 1
-    #     data_parallel_rank = 0
     cfg = Cfg("run.yml")
     # Load model
     logger.info("loading model(s) from {}".format(args.path))
-    # state = checkpoint_utils.load_checkpoint_to_cpu(args.path)
-    # task = tasks.setup_task(args)
-    # model = task.build_model(args)
-    # model.load_state_dict(state["model"], strict=False)
+
 
     dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
-    mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     loss = MolConfGLoss(dictionary, cfg.generation_args)
     model = UnimolConfGModel(cfg.generation_args, dictionary)
     if use_cuda:
