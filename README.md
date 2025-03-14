@@ -49,6 +49,7 @@ Molecular Pretraining
 ---------------------
 
 ```bash
+export PYTHONPATH=$PWD
 python mymol/run_pcqm/pl_train.py
 ```
 
@@ -57,6 +58,7 @@ Molecular Property Prediction
 ------------------
 
 ```bash
+export PYTHONPATH=$PWD
 python mymol/finetune/pl_finetune.py
 ```
 
