@@ -12,8 +12,8 @@ from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderAR
 
 from mymol.finetune import load_dataset
-from mymol.finetune import load_dataset_2d3d
-from mymol.finetune import load_dataset_2d
+# from mymol.finetune import load_dataset_2d3d
+# from mymol.finetune import load_dataset_2d
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
 from unicore.data import Dictionary
@@ -111,10 +111,39 @@ task_metainfo = {
             "f2-CAM",
         ],
     },
+    # "qm9dft": {
+    #     "mean": [-0.23997669940621352, 0.011123767412331285, 0.2511003712141015],
+    #     "std": [0.02213143402267657, 0.046936069870866196, 0.04751888787058615],
+    #     "target_name": ["homo", "lumo", "gap"],
+    # },
     "qm9dft": {
-        "mean": [-0.23997669940621352, 0.011123767412331285, 0.2511003712141015],
-        "std": [0.02213143402267657, 0.046936069870866196, 0.04751888787058615],
+        "mean": [0.7654, -0.2762, 0.0598],
+        "std": [0.7492, 0.0740, 0.0610],
         "target_name": ["homo", "lumo", "gap"],
+    },
+    "qm9dft": {
+        "mean" : [
+            0.763239,     # mu: Debye
+            21.740,       # alpha: Bohr^3
+        -0.2755,       # homo: Hartree
+            0.0648,       # lumo: Hartree
+            0.3403,       # gap: Hartree
+        13.2,          # r2: Bohr^2
+            0.1859,       # zpve: Hartree
+        -383.6          # U0: Hartree
+        ],
+
+        "std" : [
+            0.747422,     # mu
+            7.947,        # alpha
+            0.0818,       # homo
+            0.1049,       # lumo
+            0.1401,       # gap
+            5.3,          # r2
+            0.0183,       # zpve
+            45.6           # U0
+            ],
+        "target_name": ["mu", "alpha", "homo","lumo","gap","r2","zpve","U0"],
     },
 }
 

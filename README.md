@@ -1,8 +1,7 @@
 
 Dependencies
 ------------
- - [Uni-Core](https://github.com/deepmodeling/Uni-Core), check its [Installation Documentation](https://github.com/deepmodeling/Uni-Core#installation).
- - rdkit==2022.9.3, install via `pip install rdkit-pypi==2022.9.3`
+ - rdkit==2022.9.3
  - unicore==0.0.1 
  - cython==3.0.11
  - torch==1.13.1 
@@ -10,6 +9,9 @@ Dependencies
  - pytorch-lightning==1.9.0 
  - omegaconf==2.2.1 
  - ogb==1.3.6 
+ - scikit-learn==1.3.2
+ - pandas==2.0.3
+ - peft==0.13.2
 
  Dataset Download
 ---------------------

@@ -2,16 +2,13 @@ import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.finetune import collate_fn
-# from mymol.finetune import collate_fn_2d
 from .load_data_2d import collate_fn_2d
 from .load_data_finetune_2d3d import collate_fn_2d3d
-
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
-
 import torch
-
-
+import logging
+# from mymol.finetune.pl_finetune import task_metainfo  # 导入 task_metainfo 字典
 
 class PolynomialDecayLR(_LRScheduler):
     def __init__(self, optimizer, max_iters, end_learning_rate=0.0, power=1.0, last_epoch=-1):
@@ -138,9 +135,6 @@ class FinetuneLightningModule(pl.LightningModule):
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
 
-        
-    
-    
     def validation_epoch_end(self, outputs):
         if not self.trainer.is_global_zero:
             return
@@ -149,7 +143,12 @@ class FinetuneLightningModule(pl.LightningModule):
         # all_outputs = self.all_gather(outputs)
         loss_list_valid = outputs
         result = self.loss_fn.reduce_metrics(loss_list_valid, 'valid', 11)
-        self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # print(result[0])
+        self.log('val_res', result[0], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('val_res', result[1], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('val_res', result[2], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
         return result
 
     def test_epoch_end(self, outputs):
@@ -160,5 +159,19 @@ class FinetuneLightningModule(pl.LightningModule):
         # all_outputs = self.all_gather(outputs)
         loss_list = outputs
         result = self.loss_fn.reduce_metrics(loss_list, 'test', 11)
-        self.log('test_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
+
+        # 获取当前任务的 target_name
+        # target_names = ["mu", "homo", "lumo"]
+
+        # 输出每个目标的 MAE
+        # for i, target_name in enumerate(target_names):
+        #     mae = result[i]
+        #     logging.info(f"Target {target_name} MAE: {mae:.4f}")
+        #     print(f"Target {target_name} MAE: {mae:.4f}")
+        for res in result:
+            print(res)
+        # self.log('test_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('test_res', result[0], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('test_res', result[1], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # self.log('test_res', result[2], on_step=False, on_epoch=True, prog_bar=True, logger=True)
         return result

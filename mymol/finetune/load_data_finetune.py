@@ -115,7 +115,7 @@ def load_dataset(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/skl/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
+    split_path = '/home/beihang/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -125,10 +125,13 @@ def load_dataset(dictionary, task, split, args):
     conf_size = args.conf_size
 
     dataset = LMDBDataset(split_path)
-    # dataset = PickleDataset(split_path)
+    # print(dataset[0])
+    # assert False
 
     if split == 'train':
         tgt_dataset = KeyDataset(dataset, "target")
+        # print(tgt_dataset[0])
+        # assert False
         smi_dataset = KeyDataset(dataset, "smi")
         sample_dataset = ConformerSampleDataset(
             dataset, seed, "atoms", "coordinates"
@@ -142,9 +145,6 @@ def load_dataset(dictionary, task, split, args):
         tgt_dataset = KeyDataset(dataset, "target")
         smi_dataset = KeyDataset(dataset, "smi")
 
-        # dataset = AtomTypeDataset(dataset, dataset)
-        # tgt_dataset = KeyDataset(dataset, "target")
-        # smi_dataset = KeyDataset(dataset, "smi")
 
     dataset = RemoveHydrogenDataset(
         dataset,
