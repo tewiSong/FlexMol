@@ -87,16 +87,6 @@ env_new = lmdb.open(
         map_size=int(10e12),
     )
 
-# env_new_valid = lmdb.open(
-#         'pcqm4m_wh_valid.lmdb',
-#         subdir=False,
-#         readonly=False,
-#         lock=False,
-#         readahead=False,
-#         meminit=False,
-#         max_readers=1,
-#         map_size=int(10e9),
-#     )
 txn_write = env_new.begin(write=True)
 # txn_write_valid = env_new_valid.begin(write=True)
 
@@ -106,16 +96,6 @@ failed = 0
 have_h = 0
 
 
-# with open("/home/stw/dataset/unimol_pretrain/dict.txt", "r") as f:
-#     dictionary_data = f.read().splitlines()
-
-# # 将 TXT 数据转换为字典
-# dictionary = {}
-# i = 0
-# for line in dictionary_data:
-#     value = line.split()
-#     dictionary[value] = i
-#     i += 1
 
 def pad_3d_unsqueeze(x, padlen1, padlen2, padlen3):
     x = x + 1
@@ -140,11 +120,6 @@ for i, mol in tqdm(enumerate(graph_pos_list)):
 
     edge_attr, edge_index, x = graph['edge_feat'], graph['edge_index'].to(torch.int64), graph['node_feat']
 
-    # 
-    # if feat_max < x.max():
-    #     feat_max = x.max()
-    #     print(feat_max)
-    # print(edge_attr)
     N = x.size(0)
     x = convert_to_single_emb(x)
 
@@ -195,61 +170,15 @@ for i, mol in tqdm(enumerate(graph_pos_list)):
             },
             protocol=-1,
             )
-        # if i < train_len:
+
         txn_write.put(f"{i}".encode("ascii"), lmdb_mol)
-        # else:
-        # txn_write_valid.put(f"{i}".encode("ascii"), lmdb_mol)
+
         valid += 1
     else:
         print('None value')
 
-# for i in range(train_len, len(graph_pos_list)):
-#     print(i)
-#     mol = graph_pos_list[i]
-   
-#     atoms = mol.GetAtoms()
-#     atom_symbols = [atom.GetSymbol() for atom in atoms]
-    
-#     smiles = Chem.MolToSmiles(mol)
-   
-#     positions = np.array(mol.GetConformer().GetPositions(), dtype=np.float32)
-#     positions_np = positions
-
-#     try:
-#         lmdb_mol = pickle.dumps(
-#             {
-#                 "atoms": atom_symbols,
-#                 "coordinates": positions_np,
-#                 "smi": smiles,
-#             },
-#             protocol=-1,
-#         )
-#     except (pickle.PicklingError, MemoryError, RecursionError) as e:
-#         print(f"Error pickling data: {e}")
-#         lmdb_mol = None
-#         failed += 1
-
-#     if lmdb_mol is not None:
-#         txn_write_valid.put(f"{i}".encode("ascii"), lmdb_mol)
-#         valid += 1
-
-# max_dist = max(i.size(-2) for i in edge_input_list)
-# max_node_num = max(i.size(0) for i in xs)
-# edge_input = torch.cat([pad_3d_unsqueeze(
-#         i, max_node_num, max_node_num, max_dist) for i in edge_input_list])
-
-# print(edge_input)
-# print(edge_input.shape)
     
 
 txn_write.commit()
 env_new.close()
 
-
-
-# txn_write_valid.commit()
-# env_new_valid.close()
-
-print(valid)
-print(failed)
-print(have_h)

@@ -1,6 +1,13 @@
 import pytorch_lightning as pl
 import logging
 import os
+import sys
+
+# Add project root to Python path
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
 os.environ["CUDA_VISIBLE_DEVICES"] = "6,7" 
 import yaml
 import random
@@ -9,7 +16,8 @@ from mymol.run_pcqm import load_pcqm_dataset, Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
 from mymol.run_pcqm import MyLightningWOValidModule
-from unicore.data import Dictionary
+# Use native PyTorch Dictionary
+from mymol.data.pytorch_datasets import Dictionary
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
@@ -86,6 +94,8 @@ def main():
         cfg.pretrain_args.remove_hydrogen = True
         cfg.pretrain_args.remove_polar_hydrogen = True
 
+    # Set model mode for unified model
+    cfg.pretrain_args.model_mode = "pretrain_2d3d"
     my_model = UniMolModel(cfg.pretrain_args, dictionary)
     loss_fn = UniMolLoss(dictionary, cfg.pretrain_args.seed, cfg.pretrain_args)
 
@@ -178,9 +188,10 @@ def main():
         # accelerator='cpu',
         callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
         logger=logger,
-        strategy="ddp",
-        gpus=2,
-        num_nodes=1
+        strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+        devices="auto",  # Auto-detect available devices
+        num_nodes=1,
+        precision="16-mixed" if cfg.pretrain_args.device == "gpu" else "32-true"  # Mixed precision for faster training
     )
 
     

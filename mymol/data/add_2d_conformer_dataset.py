@@ -6,7 +6,7 @@ import numpy as np
 from functools import lru_cache
 from rdkit import Chem
 from rdkit.Chem import AllChem
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import BaseWrapperDataset
 
 
 class Add2DConformerDataset(BaseWrapperDataset):

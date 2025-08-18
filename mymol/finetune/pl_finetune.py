@@ -3,9 +3,14 @@ import pytorch_lightning as pl
 from torch.optim import Adam
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "7"
+import sys
 import os.path as osp
 import random
+
+# Add project root to Python path
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from mymol.models import UniMolModel
 # from mymol.models import UniMolModelDecoderTF
@@ -16,7 +21,8 @@ from mymol.finetune import load_dataset
 # from mymol.finetune import load_dataset_2d
 # from mymol.finetune import MyLightningModule
 from mymol.finetune import FinetuneLightningModule
-from unicore.data import Dictionary
+# Use native PyTorch Dictionary
+from mymol.data.pytorch_datasets import Dictionary
 import logging
 
 from pytorch_lightning.callbacks import ModelCheckpoint
@@ -182,6 +188,8 @@ def main():
     os.makedirs(cfg.finetune_args.log_path, exist_ok=True)
     logging.basicConfig(filename=cfg.finetune_args.log_path+'/finetune.log', level=logging.INFO)
 
+    # Set model mode for unified model
+    cfg.finetune_args.model_mode = "finetune"
     my_model = UniMolModel(cfg.finetune_args, dictionary)
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
 
@@ -355,10 +363,11 @@ def main():
             val_check_interval=cfg.finetune_args.val_check_interval,
             callbacks=[checkpoint_callback, lr_monitor],
             logger=logger,
-            # strategy="ddp",
-            gpus=1,  # 使用单个GPU
+            strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+            devices="auto",  # Auto-detect available devices
             num_nodes=1,
             gradient_clip_val=1.0,
+            precision="16-mixed"  # Mixed precision for faster training
         )
     else:
         if cfg.finetune_args.save_metric == 'loss':
@@ -383,10 +392,11 @@ def main():
             callbacks=[checkpoint_callback, lr_monitor],
             val_check_interval=cfg.finetune_args.val_check_interval,
             logger=logger,
-            # strategy="ddp"
-            gpus=1,  # 使用单个GPU
+            strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+            devices="auto",  # Auto-detect available devices
             num_nodes=1,
-            gradient_clip_val=1.0
+            gradient_clip_val=1.0,
+            precision="16-mixed"  # Mixed precision for faster training
         )
     
     

@@ -1,8 +1,11 @@
+这个工作是一个两阶段的分子预训练工作，第一阶段的预训练使用PCQM4Mv2数据集中成对的3d分子和2d分子特征进行多模态分子表征学习，第二阶段使用3d-only（Uni-Mol数据的子集）或2d-only (Uni-Mol数据的子集)单模态数据，利用第一阶段学习的decoder对缺失模态进行补全。
+整个预训练流程如[cikm-paper-main.png](Figure2) 所示。
+
+
 
 Dependencies
 ------------
  - rdkit==2022.9.3
- - unicore==0.0.1 
  - cython==3.0.11
  - torch==1.13.1 
  - torch-geometric==2.6.1
@@ -12,6 +15,10 @@ Dependencies
  - scikit-learn==1.3.2
  - pandas==2.0.3
  - peft==0.13.2
+ - lmdb
+ - tensorboard
+
+**✨ New**: This project now uses **pure PyTorch + PyTorch Lightning** implementation without external framework dependencies. The `unicore` dependency has been removed in favor of native PyTorch components.
 
  Dataset Download
 ---------------------
@@ -50,17 +57,56 @@ python process_pcqm.py
 Molecular Pretraining
 ---------------------
 
+### Single GPU Training
 ```bash
-export PYTHONPATH=$PWD
-python mymol/run_pcqm/pl_train.py
+# Stage 1: Multi-modal pretraining
+CUDA_VISIBLE_DEVICES=0 python mymol/run_pcqm/pl_train.py
+
+# Stage 2a: 2D-only pretraining
+CUDA_VISIBLE_DEVICES=0 python mymol/only2d/pl_train.py
+
+# Stage 2b: 3D-only pretraining
+CUDA_VISIBLE_DEVICES=0 python mymol/only3d/pl_train.py
 ```
+
+### Multi-GPU Training (Distributed Data Parallel)
+```bash
+# 2 GPUs
+CUDA_VISIBLE_DEVICES=0,1 python mymol/run_pcqm/pl_train.py
+CUDA_VISIBLE_DEVICES=0,1 python mymol/only2d/pl_train.py
+CUDA_VISIBLE_DEVICES=0,1 python mymol/only3d/pl_train.py
+
+# 4 GPUs
+CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/run_pcqm/pl_train.py
+CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only2d/pl_train.py
+CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only3d/pl_train.py
+
+# All available GPUs
+python mymol/run_pcqm/pl_train.py
+python mymol/only2d/pl_train.py
+python mymol/only3d/pl_train.py
+```
+
+**Note**: The training scripts automatically detect available GPUs and use PyTorch Lightning's `ddp_find_unused_parameters_true` strategy for distributed training with mixed precision (FP16).
 
 
 Molecular Property Prediction
 ------------------
 
+### Single GPU Finetuning
 ```bash
-export PYTHONPATH=$PWD
+CUDA_VISIBLE_DEVICES=0 python mymol/finetune/pl_finetune.py
+```
+
+### Multi-GPU Finetuning
+```bash
+# 2 GPUs
+CUDA_VISIBLE_DEVICES=0,1 python mymol/finetune/pl_finetune.py
+
+# 4 GPUs
+CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/finetune/pl_finetune.py
+
+# All available GPUs
 python mymol/finetune/pl_finetune.py
 ```
 

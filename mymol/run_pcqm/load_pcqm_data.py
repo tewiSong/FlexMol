@@ -10,13 +10,13 @@ os.environ["CUDA_VISIBLE_DEVICES"] = "2"
 
 
 import numpy as np
-from unicore.data import (
+# Use native PyTorch implementations
+from mymol.data.pytorch_datasets import (
     Dictionary,
     NestedDictionaryDataset,
     AppendTokenDataset,
     PrependTokenDataset,
     TokenizeDataset,
-    # RightPadDataset2D,
     FromNumpyDataset,
 )
 from mymol.data import *

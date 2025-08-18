@@ -15,6 +15,7 @@ from .tta_dataset import (
 )
 from .cropping_dataset import (
     CroppingDataset,
+    CroppingDataset2D,
 )
 from .atom_type_dataset import AtomTypeDataset
 from .add_2d_conformer_dataset import Add2DConformerDataset
@@ -42,6 +43,7 @@ __all__ = ['KeyDataset',
     'NormalizeDataset',
     'MaskPointsDataset',
     'CroppingDataset',
+    'CroppingDataset2D',
     'RightPadDatasetCoord',
     'Add2DConformerDataset',
     'LMDBDataset',

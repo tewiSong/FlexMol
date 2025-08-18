@@ -3,7 +3,7 @@ from torch.optim import AdamW
 from torch.utils.data import DataLoader
 from mymol.only2d import load_2d_dataset, collate_2d_fn
 import torch
-from unicore.data import Dictionary
+from mymol.data.pytorch_datasets import Dictionary
 
 
 import torch.optim.lr_scheduler as lr_scheduler

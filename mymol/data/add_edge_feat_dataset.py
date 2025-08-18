@@ -7,7 +7,7 @@ from functools import lru_cache
 from ogb.utils.features import (atom_to_feature_vector, bond_to_feature_vector)
 from rdkit import Chem
 from rdkit.Chem import AllChem
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import BaseWrapperDataset
 
 
 

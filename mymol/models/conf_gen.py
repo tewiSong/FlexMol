@@ -5,10 +5,10 @@ import torch.nn.functional as F
 from unicore import utils
 from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
 from unicore.data import Dictionary
-from .unimol_origin import UniMolModel
+from .unimol_unified_standalone import UniMolModel
 from unicore.modules import LayerNorm
 from typing import Optional, Dict, Any, List
-from .unimol import base_architecture
+from .unimol_unified_standalone import base_architecture
 
 logger = logging.getLogger(__name__)
 

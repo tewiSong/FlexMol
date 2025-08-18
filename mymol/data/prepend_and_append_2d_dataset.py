@@ -4,7 +4,7 @@
 
 import torch
 from functools import lru_cache
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import BaseWrapperDataset
 
 
 class PrependAndAppend2DDataset(BaseWrapperDataset):

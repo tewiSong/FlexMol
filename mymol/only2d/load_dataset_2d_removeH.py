@@ -9,7 +9,8 @@ sys.path.append("/home/stw/plMyMol")
 os.environ["CUDA_VISIBLE_DEVICES"] = "3" 
 
 import numpy as np
-from unicore.data import (
+# Use native PyTorch implementations
+from mymol.data.pytorch_datasets import (
     RightPadDataset2D,
     Dictionary,
     NestedDictionaryDataset,
@@ -18,7 +19,6 @@ from unicore.data import (
     RightPadDataset,
     EpochShuffleDataset,
     TokenizeDataset,
-    # RightPadDataset2D,
     FromNumpyDataset,
     RawArrayDataset,
 )

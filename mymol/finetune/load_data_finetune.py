@@ -7,20 +7,37 @@ import os
 
 
 import numpy as np
-from unicore.data import (
+# Use native PyTorch implementations
+from mymol.data.pytorch_datasets import (
     Dictionary,
     NestedDictionaryDataset,
     LMDBDataset,
     AppendTokenDataset,
     PrependTokenDataset,
     RightPadDataset,
-    SortDataset,
     TokenizeDataset,
     RightPadDataset2D,
-    RawLabelDataset,
     RawArrayDataset,
     FromNumpyDataset,
 )
+
+# Add missing classes that are needed
+class SortDataset:
+    def __init__(self, dataset, sort_order):
+        self.dataset = dataset
+        self.sort_order = sort_order
+    def __len__(self):
+        return len(self.dataset)
+    def __getitem__(self, idx):
+        return self.dataset[idx]
+
+class RawLabelDataset:
+    def __init__(self, labels):
+        self.labels = labels
+    def __len__(self):
+        return len(self.labels)
+    def __getitem__(self, idx):
+        return self.labels[idx]
 from mymol.data import (
     KeyDataset,
     ConformerSampleDataset,

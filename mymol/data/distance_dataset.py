@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from scipy.spatial import distance_matrix
 from functools import lru_cache
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import BaseWrapperDataset
 
 
 class DistanceDataset(BaseWrapperDataset):

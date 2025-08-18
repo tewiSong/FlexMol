@@ -5,7 +5,7 @@
 import numpy as np
 from functools import lru_cache
 from . import data_utils
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import BaseWrapperDataset
 
 
 

@@ -1,7 +1,14 @@
 import pytorch_lightning as pl
 import logging
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "1,3,4" 
+import sys
+
+# Add project root to Python path
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
+os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
 import yaml
 import random
 
@@ -9,9 +16,8 @@ from mymol.only2d import load_2d_dataset
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
 from mymol.only2d import MyLightningModule
-
-from mymol.only2d import MyLightningWOValidModule
-from unicore.data import Dictionary
+# Use native PyTorch Dictionary
+from mymol.data.pytorch_datasets import Dictionary
 from mymol.run import Cfg
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
@@ -23,7 +29,7 @@ import torch
 
 import multiprocessing as mp
 # mp.set_start_method("fork")
-
+mp.set_start_method("spawn")
 
 
 class SaveConfigCallback(Callback):
@@ -65,7 +71,7 @@ def main():
         hparam_dict.update(hparam.__dict__)
     hparam_dict['seed'] = seed
 
-    dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_2d_args.only_polar > 0:
@@ -76,6 +82,8 @@ def main():
         cfg.pretrain_2d_args.remove_hydrogen = True
         cfg.pretrain_2d_args.remove_polar_hydrogen = True
 
+    # Set model mode for unified model
+    cfg.pretrain_2d_args.model_mode = "pretrain_2d_only"
     my_model = UniMolModel(cfg.pretrain_2d_args, dictionary)
     loss_fn = UniMolLoss2D(dictionary, cfg.pretrain_2d_args.seed, cfg.pretrain_2d_args)
 
@@ -138,63 +146,17 @@ def main():
 
         if "decoder_2dto3d_copy" in name:
             param.requires_grad = False
-        if "ln_attn_3d" in name:
-            param.requires_grad = False
-        if "ln_attn_2d" in name:
-            param.requires_grad = False
-        
-        if "embed_tokens_3d" in name:
-            param.requires_grad = False
 
     for name, param in my_model.named_parameters():
         if param.requires_grad:
             logging.info(f"Trainable parameter: {name}")
 
-    if cfg.pretrain_2d_args.do_valid:
+
  
 
-        lmdb_data_train = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_2d_args)
-        lmdb_data_valid = load_2d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_2d_args)
-        lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_2d_args)
-
-        last_checkpoint_callback = ModelCheckpoint(
-            save_last=True,  # 保存最后一个 epoch 的模型
-            verbose=True,
-            filename='{epoch}-last-checkpoint'  # 为最后一个 epoch 的模型文件命名
-        )
-        checkpoint_callback = ModelCheckpoint(
-                monitor='val_loss',
-                mode='min',
-                save_top_k=1,
-                verbose=True,
-                filename='best-checkpoint'
-            ) 
-    else:
-        lmdb_data_train = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_2d_args)
-        lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_2d_args)
-
-        # checkpoint_callback = ModelCheckpoint(
-        #         monitor='train_loss',
-        #         mode='min',
-        #         save_top_k=1,
-        #         verbose=True,
-        #         filename='best-checkpoint'
-        #     ) 
-        # last_checkpoint_callback = ModelCheckpoint(
-        #     save_last=True,  # 保存最后一个 epoch 的模型
-        #     verbose=True,
-        #     filename='{epoch}-last-checkpoint'  # 为最后一个 epoch 的模型文件命名
-        # )
-          
-
-        checkpoint_callback = ModelCheckpoint(
-                monitor='train_loss',
-                mode='min',
-                verbose=True,
-                filename='{epoch}-{step}',    # 文件命名格式
-                every_n_epochs=1,             # 每个epoch保存一次
-                save_top_k=-1,  
-            ) 
+    lmdb_data_train = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_2d_args)
+    lmdb_data_valid = load_2d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_2d_args)
+    lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_2d_args)
 
         
 
@@ -205,13 +167,13 @@ def main():
     
     
     # checkpoint_callback = CustomModelCheckpoint(save_every_epoch_after=8, logger_version=logger.version)
-    # checkpoint_callback = ModelCheckpoint(
-    #             monitor='val_loss',
-    #             mode='min',
-    #             save_top_k=1,
-    #             verbose=True,
-    #             filename='best-checkpoint'
-    #         ) 
+    checkpoint_callback = ModelCheckpoint(
+                monitor='val_loss',
+                mode='min',
+                save_top_k=1,
+                verbose=True,
+                filename='best-checkpoint'
+            ) 
     trainer = pl.Trainer(
         max_epochs=cfg.pretrain_2d_args.epoch,
         gradient_clip_val=1.0,
@@ -220,14 +182,14 @@ def main():
         # accelerator='cpu',
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp",
-        gpus=3,
-        num_nodes=1
+        strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+        devices="auto",  # Auto-detect available devices
+        num_nodes=1,
+        precision="16-mixed" if cfg.pretrain_2d_args.device == "gpu" else "32-true"  # Mixed precision for faster training
     )
 
     
     trainer.fit(lightning_module)
 
 if __name__ == '__main__':
-    mp.set_start_method("spawn")
     main()

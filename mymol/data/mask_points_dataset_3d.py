@@ -6,8 +6,8 @@ from functools import lru_cache
 
 import numpy as np
 import torch
-from unicore.data import Dictionary
-from unicore.data import BaseWrapperDataset
+from .pytorch_datasets import Dictionary
+from .pytorch_datasets import BaseWrapperDataset
 from . import data_utils
 
 

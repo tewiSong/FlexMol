@@ -7,7 +7,8 @@ import os
 import sys
 
 import numpy as np
-from unicore.data import (
+# Use native PyTorch implementations
+from mymol.data.pytorch_datasets import (
     RightPadDataset2D,
     Dictionary,
     NestedDictionaryDataset,
@@ -16,7 +17,6 @@ from unicore.data import (
     RightPadDataset,
     EpochShuffleDataset,
     TokenizeDataset,
-    # RightPadDataset2D,
     FromNumpyDataset,
     RawArrayDataset,
 )
