@@ -4,7 +4,8 @@ import logging
 import os
 import os.path as osp
 import random
-os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
+# Multi-GPU training: CUDA_VISIBLE_DEVICES should be set externally
+# os.environ["CUDA_VISIBLE_DEVICES"] = "1" 
 # from mymol.models import UnimolConfGModel
 
 from mymol.models import UniMolModel

@@ -388,7 +388,7 @@ def main():
     parser.add_argument(
         "--reference-file",
         type=str,
-        default="/home/stw/dataset/conformation_generation/qm9/test_data_200.pkl",
+        default=None,  # Will be set from configuration
         help="Location of the reference set",
     )
     parser.add_argument(
@@ -401,8 +401,7 @@ def main():
     parser.add_argument(
         "--predict-file",
         type=str,
-        # default="/home/stw/plMyMol/tb_logs/generation/qm9/version_27/save_confgen_test.out.pkl",
-        default= '/home/stw/plMyMol/tb_logs/generation/qm9/version_29/save_confgen_test.out.pkl',
+        default=None,  # Will be set from configuration
         help="Location of the prediction file",
     )
     parser.add_argument(

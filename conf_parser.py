@@ -1,5 +1,9 @@
+"""
+Configuration parser for the project
+"""
+
 import yaml
-import pathlib
+import os.path as osp
 
 
 class DictToObject(object):
@@ -12,15 +16,11 @@ class DictToObject(object):
 
 class Cfg:
     def __init__(self, file_name):
-        with open(pathlib.Path.cwd() / 'conf' / file_name, "r") as f:
+        file_path = osp.join('conf', file_name)
+        with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
-            self.model_args = DictToObject(conf['model_args'])
-            self.transformer_args = DictToObject(conf['transformer_args'])
-            self.run_args = DictToObject(conf['run_args'])
-            self.dataset_args = DictToObject(conf['dataset_args'])
-
-
-if __name__ == "__main__":
-    cfg = Cfg("run.yml")
-    print(cfg.run_args)
-    print(cfg.delta_args)
+            self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
+            self.finetune_args = DictToObject(conf.get('finetune_args', {}))
+            self.generation_args = DictToObject(conf.get('generation_args', {}))
+            self.pretrain_3d_args = DictToObject(conf.get('pretrain_3d_args', {}))
+            self.pretrain_2d_args = DictToObject(conf.get('pretrain_2d_args', {}))

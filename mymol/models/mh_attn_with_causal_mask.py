@@ -5,8 +5,24 @@
 from typing import Dict, Optional
 
 import torch
+import torch.nn.functional as F
 from torch import Tensor, nn
-from unicore.modules.softmax_dropout import softmax_dropout
+
+
+def softmax_dropout(input_tensor, dropout_p, training, bias=None, inplace=False):
+    """Softmax with dropout implementation"""
+    if bias is not None:
+        input_tensor = input_tensor + bias
+    
+    softmax_tensor = F.softmax(input_tensor, dim=-1)
+    
+    if training and dropout_p > 0:
+        if inplace:
+            softmax_tensor = F.dropout(softmax_tensor, p=dropout_p, training=training, inplace=True)
+        else:
+            softmax_tensor = F.dropout(softmax_tensor, p=dropout_p, training=training, inplace=False)
+    
+    return softmax_tensor
 
 
 class SelfMultiheadAttention(nn.Module):

@@ -8,12 +8,13 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "7" 
+# Multi-GPU training: CUDA_VISIBLE_DEVICES should be set externally  
+# os.environ["CUDA_VISIBLE_DEVICES"] = "7" 
 import yaml
 import random
 
-from mymol.only3d import load_dataset
-from mymol.run_pcqm import Cfg
+from mymol.data.load_data import load_3d_dataset
+from conf_parser import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss3D
 from mymol.only3d import MyLightningModule
@@ -156,8 +157,8 @@ def main():
 
 
 
-    lmdb_data_train = load_dataset(dictionary, mask_idx, 'train', cfg.pretrain_3d_args)
-    lmdb_data_valid = load_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_3d_args)
+    lmdb_data_train = load_3d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_3d_args)
+    lmdb_data_valid = load_3d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_3d_args)
     lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_3d_args)
 
         
@@ -183,10 +184,10 @@ def main():
         accelerator=cfg.pretrain_3d_args.device,
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_true" if cfg.pretrain_3d_args.device == "gpu" else None,  # Use DDP for GPU
+        strategy="ddp_find_unused_parameters_false" if cfg.pretrain_3d_args.device == "cuda" else None,  # Use DDP for GPU
         devices="auto",  # Auto-detect available devices
         num_nodes=1,
-        precision="16-mixed" if cfg.pretrain_3d_args.device == "gpu" else "32-true"  # Mixed precision for faster training
+        precision=16 if cfg.pretrain_3d_args.device == "cuda" else 32  # Mixed precision for faster training
     )
 
     

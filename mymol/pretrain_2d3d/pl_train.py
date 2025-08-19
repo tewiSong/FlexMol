@@ -8,14 +8,16 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "6,7" 
+# Multi-GPU training: CUDA_VISIBLE_DEVICES should be set externally
+# os.environ["CUDA_VISIBLE_DEVICES"] = "6,7" 
 import yaml
 import random
 
-from mymol.run_pcqm import load_pcqm_dataset, Cfg
+from mymol.data.load_data import load_2d3d_dataset
+from conf_parser import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
-from mymol.run_pcqm import MyLightningWOValidModule
+from mymol.pretrain_2d3d import MyLightningWOValidModule
 # Use native PyTorch Dictionary
 from mymol.data.pytorch_datasets import Dictionary
 
@@ -83,7 +85,7 @@ def main():
     # Initialize dataset
     # data_dir = osp.join('data', cfg.pretrain_args.dataset)
     # processed_path = osp.join(data_dir, 'processed')
-    dictionary = Dictionary.load('/home/beihang/stw/dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load(cfg.pretrain_args.dictionary_path)
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_args.only_polar > 0:
@@ -157,7 +159,7 @@ def main():
         logging.error(f'Error when loading 3d model: {e}')
 
 
-    lmdb_data_train = load_pcqm_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
+    lmdb_data_train = load_2d3d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
     lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_args)
 
         
@@ -188,10 +190,10 @@ def main():
         # accelerator='cpu',
         callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+        strategy="ddp_find_unused_parameters_false",  # Updated for PyTorch Lightning 2.x
         devices="auto",  # Auto-detect available devices
         num_nodes=1,
-        precision="16-mixed" if cfg.pretrain_args.device == "gpu" else "32-true"  # Mixed precision for faster training
+        precision=16 if cfg.pretrain_args.device == "cuda" else 32  # Mixed precision for faster training
     )
 
     

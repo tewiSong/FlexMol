@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from mymol.run_pcqm import collate_with2d_fn
+from mymol.data import collate_2d3d_fn
 import torch
 
 
@@ -22,17 +22,6 @@ class PolynomialDecayLR(_LRScheduler):
         decay = (1 - self.last_epoch / self.max_iters) ** self.power
         return [(base_lr - self.end_learning_rate) * decay + self.end_learning_rate for base_lr in self.base_lrs]
 
-# class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
-#     def __init__(self, optimizer, warm_up_steps, cool_down_rate, last_epoch=-1):
-#         self.warm_up_steps = warm_up_steps
-#         self.cool_down_rate = cool_down_rate
-#         super(WarmUpCoolDownScheduler, self).__init__(optimizer, last_epoch)
-
-#     def get_lr(self):
-#         if self.last_epoch < self.warm_up_steps:
-#             return [base_lr * (self.last_epoch + 1) / self.warm_up_steps for base_lr in self.base_lrs]
-#         else:
-#             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
 class MyLightningWOValidModule(pl.LightningModule):
     def __init__(self, model, loss_fn, train_dataset, dictionary, args):
@@ -70,20 +59,11 @@ class MyLightningWOValidModule(pl.LightningModule):
             print(batch['target']["tokens_target"])
         outputs = self(masked_tokens=masked_tokens, **batch)
 
-        # 
-
-        # weight_loss_rcst = self.cosine_weight(self.global_step, self.max_iters) * self.loss_restruct
         weight_loss_rcst = self.loss_restruct
 
 
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_rcst)
 
-        # freeze 2d part
-        # current_step = self.current_epoch * len(self.train_dataloader()) + batch_idx
-
-        # if self.current_epoch >= 8:  
-        #     for param in self.model.encoder_2d.parameters():
-        #         param.requires_grad = False
 
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
@@ -103,8 +83,7 @@ class MyLightningWOValidModule(pl.LightningModule):
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
-        # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
-        # return [optimizer], [scheduler]
+
         scheduler = PolynomialDecayLR(
             optimizer, 
             max_iters=self.max_iters, 
@@ -114,7 +93,7 @@ class MyLightningWOValidModule(pl.LightningModule):
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_with2d_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_2d3d_fn(batch, self.dictionary))
         return dataloader
 
     

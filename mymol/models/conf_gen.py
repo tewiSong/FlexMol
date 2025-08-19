@@ -2,19 +2,14 @@ import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from unicore import utils
-from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
-from unicore.data import Dictionary
 from .unimol_unified_standalone import UniMolModel
-from unicore.modules import LayerNorm
 from typing import Optional, Dict, Any, List
 from .unimol_unified_standalone import base_architecture
 
 logger = logging.getLogger(__name__)
 
 
-@register_model("mol_confG")
-class UnimolConfGModel(BaseUnicoreModel):
+class UnimolConfGModel(nn.Module):
     @staticmethod
     def add_args(parser):
         """Add model-specific arguments to the parser."""
@@ -147,7 +142,6 @@ class UnimolConfGModel(BaseUnicoreModel):
         return [distance_predict, coords_predict]
 
 
-@register_model_architecture("mol_confG", "mol_confG")
 def unimol_confG_architecture(args):
     def base_architecture(args):
         args.encoder_layers = getattr(args, "encoder_layers", 15)

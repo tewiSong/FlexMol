@@ -2,23 +2,14 @@
 import os
 import importlib
 
-# Import native PyTorch model (no external dependencies) - import first to avoid unicore deps
+# Import native PyTorch model (no external dependencies)
 from .unimol_pytorch_native import UniMolModel
 
-# Try importing transformer components, fallback to native implementations
-try:
-    from .transformer_encoder_with_pair import TransformerEncoderWithPair
-    from .transformer_decoder_with_pair import TransformerDecoderWithPair
-    from .transformer_decoder_layer import TransformerDecoderLayer
-    from .transformer_encoder_layer import TransformerEncoderLayer
-except ImportError:
-    # Use components from native implementation
-    from .unimol_pytorch_native import (
-        TransformerEncoderWithPair,
-        TransformerDecoderWithPair, 
-        TransformerDecoderLayer,
-        TransformerEncoderLayer
-    )
+# Import transformer components from local implementations
+from .transformer_encoder_with_pair import TransformerEncoderWithPair
+from .transformer_decoder_with_pair import TransformerDecoderWithPair
+from .transformer_decoder_layer import TransformerDecoderLayer
+from .transformer_encoder_layer import TransformerEncoderLayer
 
 # Legacy model imports for backward compatibility (commented out by default)
 # from .unimol_origin import UniMolModel

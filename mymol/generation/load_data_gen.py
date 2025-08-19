@@ -5,7 +5,10 @@
 
 import os
 import sys
-sys.path.append("/home/stw/plMyMol")
+# Add project root to path if needed
+project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if project_root not in sys.path:
+    sys.path.append(project_root)
 
 import logging
 import os
@@ -55,7 +58,7 @@ class DictToObject(object):
 class Cfg:
     def __init__(self, file_name):
         # file_path = osp.join('conf', file_name)
-        file_path = '/home/stw/plMyMol/conf/run.yml'
+        file_path = os.path.join('conf', file_name)
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             # self.model_args = DictToObject(conf.get('model_args', {}))
@@ -176,7 +179,7 @@ def load_dataset(dictionary, split, args):
     Args:
         split (str): name of the data scoure (e.g., bppp)
     """
-    split_path = '/home/skl/stw/dataset/conformation_generation/drugs/' +  split + ".lmdb"
+    split_path = os.path.join(args.conformation_generation_path, 'drugs', f'{split}.lmdb')
     max_seq_len = 512
     dataset = LMDBDataset(split_path)
     smi_dataset = KeyDataset(dataset, "smi")
@@ -250,9 +253,8 @@ def load_dataset(dictionary, split, args):
     #         model.unimol.load_state_dict(state["model"], strict=False)
     #     return model
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
-    
     cfg = Cfg("run.yml")
+    dictionary = Dictionary.load(cfg.generation_args.dictionary_path)
     cfg.finetune_args.seed = 1
     if cfg.finetune_args.only_polar > 0:
         cfg.finetune_args.remove_polar_hydrogen = True

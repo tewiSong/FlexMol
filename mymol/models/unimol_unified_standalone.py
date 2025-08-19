@@ -12,20 +12,17 @@ import torch.nn.init as init
 from typing import Optional
 import numpy as np
 
-try:
-    from unicore.models import BaseUnicoreModel, register_model, register_model_architecture
-    UNICORE_AVAILABLE = True
-except ImportError:
-    UNICORE_AVAILABLE = False
-    BaseUnicoreModel = nn.Module
-    def register_model(name):
-        def decorator(cls):
-            return cls
-        return decorator
-    def register_model_architecture(model_name, arch_name):
-        def decorator(func):
-            return func
-        return decorator
+# Unicore is no longer available - use native PyTorch only
+UNICORE_AVAILABLE = False
+BaseUnicoreModel = nn.Module
+def register_model(name):
+    def decorator(cls):
+        return cls
+    return decorator
+def register_model_architecture(model_name, arch_name):
+    def decorator(func):
+        return func
+    return decorator
 
 
 # =============== Attention Modules ===============
@@ -1229,20 +1226,18 @@ def create_model(args, dictionary, model_mode=None):
     return UniMolModel(args, dictionary)
 
 
-# Unicore integration (if available)
-if UNICORE_AVAILABLE:
-    @register_model("unimol") 
-    class UniMolModelUnicore(UniMolModel, BaseUnicoreModel):
-        """Unicore-compatible version for pretraining modes"""
-        
-        def __init__(self, args, dictionary):
-            BaseUnicoreModel.__init__(self)  # Initialize BaseUnicoreModel
-            UniMolModel.__init__(self, args, dictionary)  # Initialize our model
+# Native PyTorch model - no Unicore dependency
+@register_model("unimol") 
+class UniMolModelUnicore(UniMolModel):
+    """Native PyTorch version - no longer uses Unicore"""
+    
+    def __init__(self, args, dictionary):
+        super().__init__(args, dictionary)
 
-    @register_model_architecture("unimol", "unimol")
-    def unimol_architecture(args):
-        base_architecture(args)
+@register_model_architecture("unimol", "unimol")
+def unimol_architecture(args):
+    base_architecture(args)
 
-    @register_model_architecture("unimol", "unimol_base") 
-    def unimol_base_architecture(args):
-        base_architecture(args)
+@register_model_architecture("unimol", "unimol_base") 
+def unimol_base_architecture(args):
+    base_architecture(args)

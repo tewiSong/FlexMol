@@ -175,7 +175,7 @@ def load_dataset_2d3d(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/skl/stw/dataset/finetune_2d3d/' + task + '/' + split + '.pkl'
+    split_path = os.path.join(args.finetune_2d3d_path, task, f'{split}.pkl')
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -279,9 +279,8 @@ def load_dataset_2d3d(dictionary, task, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
-    
     cfg = Cfg("run.yml")
+    dictionary = Dictionary.load(cfg.finetune_args.dictionary_path)
     cfg.finetune_args.seed = 1
     if cfg.finetune_args.only_polar > 0:
         cfg.finetune_args.remove_polar_hydrogen = True

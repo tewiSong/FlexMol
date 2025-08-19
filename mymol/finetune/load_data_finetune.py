@@ -132,7 +132,7 @@ def load_dataset(dictionary, task, split, args):
     Args:
         split (str): name of the split (e.g., train, valid, test)
     """
-    split_path = '/home/beihang/stw/dataset/molecular_property_prediction/' + task + '/' + split + '.lmdb'
+    split_path = os.path.join(args.molecular_property_path, task, f'{split}.lmdb')
 
     remove_hydrogen = args.remove_hydrogen
     remove_polar_hydrogen = args.remove_polar_hydrogen
@@ -210,9 +210,8 @@ def load_dataset(dictionary, task, split, args):
 
 
 if __name__ == "__main__":
-    dictionary = Dictionary.load('/home/stw/dataset/unimol_pretrain/dict.txt')
-    
     cfg = Cfg("run.yml")
+    dictionary = Dictionary.load(cfg.finetune_args.dictionary_path)
     cfg.finetune_args.seed = 1
     if cfg.finetune_args.only_polar > 0:
         cfg.finetune_args.remove_polar_hydrogen = True

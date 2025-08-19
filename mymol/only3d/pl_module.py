@@ -4,7 +4,7 @@ from torch.optim import AdamW
 
 from torch.utils.data import DataLoader
 
-from mymol.only3d import load_dataset, collate_fn
+from mymol.data import load_3d_dataset, collate_2d3d_fn
 
 
 
@@ -98,10 +98,10 @@ class MyLightningModule(pl.LightningModule):
 
         
     def train_dataloader(self):
-        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_2d3d_fn(batch, self.dictionary))
         return dataloader
 
     def val_dataloader(self):
-        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
+        dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=True, collate_fn=lambda batch: collate_2d3d_fn(batch, self.dictionary))
         return dataloader
     

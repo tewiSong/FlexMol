@@ -1,7 +1,7 @@
 import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from mymol.only2d import load_2d_dataset, collate_2d_fn
+from mymol.data import collate_2d_fn
 import torch
 from mymol.data.pytorch_datasets import Dictionary
 
@@ -9,10 +9,7 @@ from mymol.data.pytorch_datasets import Dictionary
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
 
-dictionary = Dictionary.load('/home/skl/stw/dataset/unimol_pretrain/dict.txt')
-mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
-
-def collate_fn_wrapper(batch):
+def collate_fn_wrapper(batch, dictionary):
         return collate_2d_fn(batch, dictionary)
 
 class PolynomialDecayLR(_LRScheduler):
@@ -124,7 +121,7 @@ class MyLightningWOValidModule(pl.LightningModule):
             batch_size=self.batch_size, 
             shuffle=True, 
             num_workers=self.num_workers, 
-            collate_fn=collate_fn_wrapper,
+            collate_fn=lambda batch: collate_fn_wrapper(batch, self.dictionary),
             pin_memory=False
         )
         return dataloader

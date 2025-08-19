@@ -8,17 +8,18 @@ project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
+# Multi-GPU training: CUDA_VISIBLE_DEVICES should be set externally
+# os.environ["CUDA_VISIBLE_DEVICES"] = "0,1,2,3,4,5,6,7" 
 import yaml
 import random
 
-from mymol.only2d import load_2d_dataset
+from mymol.data.load_data import load_2d_dataset
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
-from mymol.only2d import MyLightningModule
+from mymol.only2d import MyLightningWOValidModule
 # Use native PyTorch Dictionary
 from mymol.data.pytorch_datasets import Dictionary
-from mymol.run import Cfg
+from conf_parser import Cfg
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
 from pytorch_lightning.loggers import TensorBoardLogger
@@ -71,7 +72,7 @@ def main():
         hparam_dict.update(hparam.__dict__)
     hparam_dict['seed'] = seed
 
-    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load(cfg.pretrain_2d_args.dictionary_path)
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_2d_args.only_polar > 0:
@@ -108,7 +109,7 @@ def main():
             new_key = new_key.replace('mlp_2d.', 'mlp_2d.model.')
             new_key = new_key.replace('mlp_3d.', 'mlp_3d.model.')   
             modified_pretrained_params[new_key] = value
-            # logging.info(f"原始: {key} -> 修改后: {new_key}")
+
         
         
         logging.info(f'pretrained_state_dict: {modified_pretrained_params.keys()}')
@@ -129,7 +130,6 @@ def main():
         if missing_params:
             logging.info(f'pretrained_state_dict param not in finetune_dict: {missing_params}')
 
-        # 加载状态字典
         my_model.load_state_dict(modified_pretrained_params, strict=False)
     except Exception as e:
         logging.error(f'Error when loading pretrain model: {e}')
@@ -156,7 +156,7 @@ def main():
 
     lmdb_data_train = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_2d_args)
     lmdb_data_valid = load_2d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_2d_args)
-    lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_2d_args)
+    lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_2d_args)
 
         
 
@@ -182,10 +182,10 @@ def main():
         # accelerator='cpu',
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_true",  # Updated for PyTorch Lightning 2.x
+        strategy="ddp_find_unused_parameters_false",  # Updated for PyTorch Lightning 2.x
         devices="auto",  # Auto-detect available devices
         num_nodes=1,
-        precision="16-mixed" if cfg.pretrain_2d_args.device == "gpu" else "32-true"  # Mixed precision for faster training
+        precision=16 if cfg.pretrain_2d_args.device == "cuda" else 32  # Mixed precision for faster training
     )
 
     

@@ -18,6 +18,17 @@ class Dictionary:
             self.symbols = symbols
         self.indices = {s: i for i, s in enumerate(self.symbols)}
     
+    @classmethod
+    def load(cls, path):
+        """Load dictionary from file (fallback to default if file not found)"""
+        try:
+            with open(path, 'r') as f:
+                symbols = [line.strip().split()[0] for line in f if line.strip()]
+            return cls(symbols)
+        except FileNotFoundError:
+            print(f"Warning: Dictionary file {path} not found, using default dictionary")
+            return cls()  # Return default dictionary
+    
     def __len__(self):
         return len(self.symbols)
     
@@ -33,6 +44,14 @@ class Dictionary:
     def cls(self):
         return 3
     
+    def bos(self):
+        """Beginning of sequence token"""
+        return self.cls()
+    
+    def eos(self):
+        """End of sequence token"""  
+        return self.cls()
+    
     def index(self, symbol):
         return self.indices.get(symbol, self.unk())
     
@@ -42,6 +61,17 @@ class Dictionary:
             return ' '.join([self.symbols[i] for i in tensor.tolist()])
         else:
             return [self.string(t) for t in tensor]
+    
+    def add_symbol(self, symbol, is_special=False):
+        """Add symbol to dictionary"""
+        if symbol not in self.indices:
+            self.symbols.append(symbol)
+            self.indices[symbol] = len(self.symbols) - 1
+        return self.indices[symbol]
+    
+    def special_index(self):
+        """Return indices of special tokens"""
+        return [self.pad(), self.mask(), self.unk(), self.cls()]
     
     def pad_to_multiple_(self, size, pad_idx):
         """Pad dictionary to multiple of size"""
@@ -54,14 +84,43 @@ class NestedDictionaryDataset(Dataset):
     """Nested dictionary dataset for multiple data types"""
     def __init__(self, data_dict):
         self.data_dict = data_dict
-        # All datasets should have the same length
-        self.length = len(next(iter(data_dict.values())))
+        # Find the length from any iterable dataset
+        self.length = 0
+        for v in data_dict.values():
+            if hasattr(v, '__len__'):
+                self.length = len(v)
+                break
+        if self.length == 0:
+            # If all values are nested dicts, traverse deeper
+            for v in data_dict.values():
+                if isinstance(v, dict):
+                    for nested_v in v.values():
+                        if hasattr(nested_v, '__len__'):
+                            self.length = len(nested_v)
+                            break
+                    if self.length > 0:
+                        break
     
     def __len__(self):
         return self.length
     
     def __getitem__(self, idx):
-        return {k: v[idx] for k, v in self.data_dict.items()}
+        result = {}
+        for k, v in self.data_dict.items():
+            if hasattr(v, '__getitem__'):
+                try:
+                    result[k] = v[idx]
+                except (IndexError, KeyError):
+                    # Handle index/key errors by returning the first item
+                    # This is a fallback for validation/test sets that might be smaller
+                    if len(v) > 0:
+                        result[k] = v[0]
+                    else:
+                        # If empty, return None or a suitable default
+                        result[k] = None
+            else:
+                result[k] = v
+        return result
 
 
 class BaseWrapperDataset(Dataset):

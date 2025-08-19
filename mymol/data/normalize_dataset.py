@@ -15,7 +15,8 @@ class NormalizeDataset(BaseWrapperDataset):
         self.set_epoch(None)
 
     def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
+        if hasattr(super(), 'set_epoch'):
+            super().set_epoch(epoch)
         self.epoch = epoch
 
     @lru_cache(maxsize=16)
@@ -47,7 +48,8 @@ class NormalizeDockingPoseDataset(BaseWrapperDataset):
         self.set_epoch(None)
 
     def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
+        if hasattr(super(), 'set_epoch'):
+            super().set_epoch(epoch)
         self.epoch = epoch
 
     @lru_cache(maxsize=16)

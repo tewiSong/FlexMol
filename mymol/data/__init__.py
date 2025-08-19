@@ -18,7 +18,7 @@ from .cropping_dataset import (
     CroppingDataset2D,
 )
 from .atom_type_dataset import AtomTypeDataset
-from .add_2d_conformer_dataset import Add2DConformerDataset
+from .data_augmentation import Add2DConformerDataset, Add2DConformerDataset2D3D
 from .distance_dataset import (
     DistanceDataset,
     EdgeTypeDataset,
@@ -30,9 +30,9 @@ from .mask_points_dataset import MaskPointsDataset
 from .coord_pad_dataset import RightPadDatasetCoord
 from .lmdb_dataset import LMDBDataset
 from .pickle_dataset import PickleDataset, PickleDatasetV2, PickleDatasetV3
-from .pad_2d_dataset import PadEdgeInputDataset, PadSTPDataset
-from .mask_points_dataset_3d import MaskPointsDataset3D
-from .mask_points_dataset_2d import MaskPointsDataset2D
+from .data_augmentation import PadEdgeInputDataset, PadSTPDataset
+from .mask_points_dataset import MaskPointsDataset2D, MaskPointsDataset3D
+from .load_data import load_2d_dataset, load_3d_dataset, load_2d3d_dataset, collate_2d_fn, collate_2d3d_fn
 
 __all__ = ['KeyDataset',
     'ConformerSampleDataset',

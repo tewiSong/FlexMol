@@ -71,7 +71,13 @@ def mol2graph(mol):
         return None
 
 
-graph_pos_list = Chem.SDMolSupplier('pcqm4m-v2-train.sdf')
+import os
+from conf_parser import Cfg
+
+# 从配置文件读取路径
+cfg = Cfg('run.yml')
+sdf_path = os.path.join(os.path.dirname(cfg.pretrain_args.data_path), 'pcqm4m-v2-train.sdf')
+graph_pos_list = Chem.SDMolSupplier(sdf_path)
 # print(len(graph_pos_list))
 
 
@@ -88,12 +94,8 @@ env_new = lmdb.open(
     )
 
 txn_write = env_new.begin(write=True)
-# txn_write_valid = env_new_valid.begin(write=True)
 
 train_len = int(0.8 * len(graph_pos_list))
-valid = 0
-failed = 0
-have_h = 0
 
 
 
@@ -111,9 +113,7 @@ xs = []
 
 feat_max = 0
 for i, mol in tqdm(enumerate(graph_pos_list)):
-    # print(i)
-    # if i == 2000:
-    #     break
+
     
 
     graph = mol2graph(mol)
@@ -173,7 +173,6 @@ for i, mol in tqdm(enumerate(graph_pos_list)):
 
         txn_write.put(f"{i}".encode("ascii"), lmdb_mol)
 
-        valid += 1
     else:
         print('None value')
 

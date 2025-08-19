@@ -8,7 +8,6 @@ from typing import Dict, Optional
 
 import torch
 import torch.nn.functional as F
-from unicore import utils
 from torch import nn
 from .mh_attn_with_causal_mask import SelfMultiheadAttention, CrossMultiheadAttention
 
@@ -39,7 +38,7 @@ class TransformerDecoderLayer(nn.Module):
 
         self.dropout = dropout
         self.activation_dropout = activation_dropout
-        self.activation_fn = utils.get_activation_fn(activation_fn)
+        self.activation_fn = self._get_activation_fn(activation_fn)
 
         self.self_attn = SelfMultiheadAttention(
             self.embed_dim,
@@ -64,6 +63,17 @@ class TransformerDecoderLayer(nn.Module):
         self.final_layer_norm = nn.LayerNorm(self.embed_dim)
         self.post_ln = post_ln
 
+    def _get_activation_fn(self, activation):
+        if activation == "relu":
+            return F.relu
+        elif activation == "gelu":
+            return F.gelu
+        elif activation == "tanh":
+            return torch.tanh
+        elif activation == "linear":
+            return lambda x: x
+        else:
+            raise RuntimeError(f"Unknown activation function: {activation}")
 
     def forward(
         self,
