@@ -52,7 +52,41 @@ class MyLightningWOValidModule(pl.LightningModule):
         
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
 
+    def _move_batch_to_device(self, batch, device):
+        """Recursively move nested dictionary batch to device"""
+        def _move(obj, dev):
+            if isinstance(obj, torch.Tensor):
+                # Use synchronous transfer to ensure tensor is on device before use
+                return obj.to(dev)
+            elif isinstance(obj, dict):
+                return {k: _move(v, dev) for k, v in obj.items()}
+            elif isinstance(obj, (list, tuple)):
+                return type(obj)(_move(item, dev) for item in obj)
+            else:
+                return obj
+        result = _move(batch, device)
+        return result
+
     def training_step(self, batch, batch_idx):
+        # Move batch to device (necessary for DDP mode where transfer_batch_to_device may not work)
+        device = next(self.model.parameters()).device
+        batch = self._move_batch_to_device(batch, device)
+        
+        # Verify all tensors are on the correct device (debug check)
+        def _check_device(obj, dev, path=""):
+            if isinstance(obj, torch.Tensor):
+                if obj.device != dev:
+                    raise RuntimeError(f"Tensor at {path} is on {obj.device}, expected {dev}")
+            elif isinstance(obj, dict):
+                for k, v in obj.items():
+                    _check_device(v, dev, f"{path}.{k}" if path else k)
+            elif isinstance(obj, (list, tuple)):
+                for i, item in enumerate(obj):
+                    _check_device(item, dev, f"{path}[{i}]" if path else f"[{i}]")
+        
+        # Only check in debug mode to avoid performance impact
+        # _check_device(batch, device)
+        
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         # outputs = self(**batch, masked_tokens)
         if masked_tokens is None:

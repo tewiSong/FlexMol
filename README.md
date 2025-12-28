@@ -19,24 +19,26 @@ The complete pretraining pipeline is illustrated in Figure2.
 Create a conda environment and install the required packages:
 
 ```bash
-conda create -n plmymol python=3.8
-conda activate plmymol
+conda create -n flexmol python=3.10
+conda activate flexmol
 ```
 
 Install the following dependencies:
 
 ```bash
 # Core dependencies
-pip install torch==1.13.1 torchvision==0.14.1 torchaudio==0.13.1 --index-url https://download.pytorch.org/whl/cu117
-pip install torch-geometric==2.6.1
-pip install pytorch-lightning==1.9.0
-pip install rdkit==2022.9.3
-pip install cython==3.0.11
-pip install omegaconf==2.2.1
-pip install ogb==1.3.6
-pip install scikit-learn==1.3.2
-pip install pandas==2.0.3
-pip install peft==0.13.2
+# Note: For V100 GPUs (compute capability 7.0), use PyTorch 2.2.x or earlier
+# For newer GPUs (A100, H100, etc.), you can use PyTorch 2.7.1
+pip install torch==2.2.0 torchvision==0.17.0 torchaudio==2.2.0 --index-url https://download.pytorch.org/whl/cu121
+pip install torch-geometric
+pip install pytorch-lightning
+pip install rdkit
+pip install cython
+pip install omegaconf
+pip install ogb
+pip install scikit-learn
+pip install pandas
+pip install peft
 pip install lmdb
 pip install tensorboard
 ```
@@ -51,7 +53,7 @@ Download the PCQM4Mv2 dataset from OGB:
 wget http://ogb-data.stanford.edu/data/lsc/pcqm4m-v2-train.sdf.tar.gz
 
 # Verify download integrity
-md5sum pcqm4m-v2-train.sdf.tar.gz # Expected: fd72bce606e7ddf36c2a832badeec6ab
+md5sum pcqm4m-v2-train.sdf.tar.gz # Expected: fd72bce606e7ddf36c2a832badeec6ab pcqm4m-v2-train.sdf.tar.gz
 
 # Extract the dataset
 tar -xf pcqm4m-v2-train.sdf.tar.gz # Extracts pcqm4m-v2-train.sdf
@@ -138,17 +140,9 @@ CUDA_VISIBLE_DEVICES=0 python mymol/run_pcqm/pl_train.py
 
 #### Multi-GPU Training (Distributed Data Parallel)
 ```bash
-# 2 GPUs
-CUDA_VISIBLE_DEVICES=0,1 python mymol/run_pcqm/pl_train.py
 
-# 4 GPUs
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/run_pcqm/pl_train.py
-
-# Using the provided script (recommended)
 ./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
 
-# All available GPUs (auto-detect)
-python mymol/run_pcqm/pl_train.py
 ```
 
 ### Stage 2a: 2D-only Pretraining
@@ -178,25 +172,9 @@ python mymol/only2d/pl_train.py
 ### Stage 2b: 3D-only Pretraining
 
 Continue pretraining with 3D molecular features only:
-
-#### Single GPU Training
 ```bash
-CUDA_VISIBLE_DEVICES=0 python mymol/only3d/pl_train.py
-```
-
-#### Multi-GPU Training
-```bash
-# 2 GPUs
-CUDA_VISIBLE_DEVICES=0,1 python mymol/only3d/pl_train.py
-
-# 4 GPUs
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only3d/pl_train.py
-
-# Using the provided script (recommended)
 ./scripts/train_multi_gpu.sh stage2b 4 0,1,2,3
 
-# All available GPUs (auto-detect)
-python mymol/only3d/pl_train.py
 ```
 
 ### Training Configuration
@@ -211,24 +189,12 @@ The training automatically configures the following:
 
 Fine-tune the pretrained model for downstream molecular property prediction tasks:
 
-### Single GPU Finetuning
 ```bash
-CUDA_VISIBLE_DEVICES=0 python mymol/finetune/pl_finetune.py
-```
-
-### Multi-GPU Finetuning
-```bash
-# 2 GPUs
-CUDA_VISIBLE_DEVICES=0,1 python mymol/finetune/pl_finetune.py
-
-# 4 GPUs
 CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/finetune/pl_finetune.py
 
 # Using the provided script (recommended)
-./scripts/train_multi_gpu.sh finetune 4 0,1,2,3
+sbatch ./scripts/train_multi_gpu.sh finetune 1 0
 
-# All available GPUs (auto-detect)
-python mymol/finetune/pl_finetune.py
 ```
 
 ## Molecular Conformation Generation
@@ -281,32 +247,17 @@ python mymol/utils/conf_gen_cal_metrics.py \
 
 ## Usage Examples
 
-### Example 1: Complete Pretraining Pipeline
 
 ```bash
-# Step 1: Multi-modal pretraining
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/run_pcqm/pl_train.py
-
-# Step 2: 2D-only continuation
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only2d/pl_train.py
-
-# Step 3: 3D-only continuation  
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only3d/pl_train.py
-
-# Or use the provided script for all stages
 ./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
 ./scripts/train_multi_gpu.sh stage2a 4 0,1,2,3
 ./scripts/train_multi_gpu.sh stage2b 4 0,1,2,3
 ```
 
-### Example 2: Property Prediction Workflow
 
 ```bash
-# Fine-tune on molecular property prediction
-CUDA_VISIBLE_DEVICES=0,1 python mymol/finetune/pl_finetune.py
 
-# Or use the script
-./scripts/train_multi_gpu.sh finetune 2 0,1
+sbatch ./scripts/train_multi_gpu.sh finetune 1 0
 ```
 
 ### Example 3: Conformation Generation Workflow

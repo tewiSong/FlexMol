@@ -15,7 +15,7 @@ def floyd_warshall(adjacency_matrix):
     assert nrows == ncols
     cdef unsigned int n = nrows
 
-    adj_mat_copy = adjacency_matrix.astype(long, order='C', casting='safe', copy=True)
+    adj_mat_copy = adjacency_matrix.astype(numpy.int64, order='C', casting='safe', copy=True)
     assert adj_mat_copy.flags['C_CONTIGUOUS']
     cdef numpy.ndarray[long, ndim=2, mode='c'] M = adj_mat_copy
     cdef numpy.ndarray[long, ndim=2, mode='c'] path = numpy.zeros([n, n], dtype=numpy.int64)
@@ -61,7 +61,7 @@ def all_shortest_path_count(adjacency_matrix, shortest_path_distance_matrix):
     assert nrows == ncols
     cdef unsigned int n = nrows
 
-    adj_mat_copy = adjacency_matrix.astype(long, order='C', casting='safe', copy=True)
+    adj_mat_copy = adjacency_matrix.astype(numpy.int64, order='C', casting='safe', copy=True)
     assert adj_mat_copy.flags['C_CONTIGUOUS']
     cdef numpy.ndarray[long, ndim=2, mode='c'] M = adj_mat_copy
     cdef numpy.ndarray[long, ndim=2, mode='c'] path = numpy.zeros([n, n], dtype=numpy.int64)
@@ -168,8 +168,8 @@ def gen_edge_input(max_dist, path, edge_feat):
     cdef unsigned int n = nrows
     cdef unsigned int max_dist_copy = max_dist
 
-    path_copy = path.astype(long, order='C', casting='safe', copy=True)
-    edge_feat_copy = edge_feat.astype(long, order='C', casting='safe', copy=True)
+    path_copy = path.astype(numpy.int64, order='C', casting='safe', copy=True)
+    edge_feat_copy = edge_feat.astype(numpy.int64, order='C', casting='safe', copy=True)
     assert path_copy.flags['C_CONTIGUOUS']
     assert edge_feat_copy.flags['C_CONTIGUOUS']
 
@@ -196,9 +196,9 @@ def gen_edge_input_with_node(max_dist, path, edge_feat, node_feat):
     cdef unsigned int n = nrows
     cdef unsigned int max_dist_copy = max_dist
 
-    path_copy = path.astype(long, order='C', casting='safe', copy=True)
-    edge_feat_copy = edge_feat.astype(long, order='C', casting='safe', copy=True)
-    node_feat_copy = node_feat.astype(long, order='C', casting='safe', copy=True)
+    path_copy = path.astype(numpy.int64, order='C', casting='safe', copy=True)
+    edge_feat_copy = edge_feat.astype(numpy.int64, order='C', casting='safe', copy=True)
+    node_feat_copy = node_feat.astype(numpy.int64, order='C', casting='safe', copy=True)
     assert path_copy.flags['C_CONTIGUOUS']
     assert edge_feat_copy.flags['C_CONTIGUOUS']
 

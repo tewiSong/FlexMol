@@ -81,45 +81,53 @@ class Dictionary:
 
 
 class NestedDictionaryDataset(Dataset):
-    """Nested dictionary dataset for multiple data types"""
+    """Nested dictionary dataset for multiple data types.
+
+    Correctly infers dataset length from leaf datasets (not from dict sizes),
+    and indexes each leaf consistently without silent fallbacks that mask bugs.
+    """
     def __init__(self, data_dict):
         self.data_dict = data_dict
-        # Find the length from any iterable dataset
-        self.length = 0
-        for v in data_dict.values():
-            if hasattr(v, '__len__'):
-                self.length = len(v)
-                break
-        if self.length == 0:
-            # If all values are nested dicts, traverse deeper
-            for v in data_dict.values():
-                if isinstance(v, dict):
-                    for nested_v in v.values():
-                        if hasattr(nested_v, '__len__'):
-                            self.length = len(nested_v)
-                            break
-                    if self.length > 0:
-                        break
-    
+
+        # Recursively find the length from the first leaf dataset
+        def _find_length(obj):
+            if isinstance(obj, dict):
+                for v in obj.values():
+                    l = _find_length(v)
+                    if l is not None:
+                        return l
+                return None
+            if hasattr(obj, '__len__') and not isinstance(obj, (str, bytes)):
+                try:
+                    return len(obj)
+                except TypeError:
+                    return None
+            return None
+
+        length = _find_length(self.data_dict)
+        if length is None:
+            raise ValueError("Could not infer dataset length from nested structure")
+        self.length = length
+
     def __len__(self):
         return self.length
-    
+
     def __getitem__(self, idx):
         result = {}
-        for k, v in self.data_dict.items():
-            if hasattr(v, '__getitem__'):
-                try:
-                    result[k] = v[idx]
-                except (IndexError, KeyError):
-                    # Handle index/key errors by returning the first item
-                    # This is a fallback for validation/test sets that might be smaller
-                    if len(v) > 0:
-                        result[k] = v[0]
-                    else:
-                        # If empty, return None or a suitable default
-                        result[k] = None
+
+        def _index_into(prefix, obj):
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    _index_into(f"{prefix}.{k}" if prefix else k, v)
             else:
-                result[k] = v
+                # Leaf – expect it to be indexable
+                if hasattr(obj, '__getitem__') and not isinstance(obj, (str, bytes)):
+                    result[prefix] = obj[idx]
+                else:
+                    # Scalar or constant shared across samples
+                    result[prefix] = obj
+
+        _index_into("", self.data_dict)
         return result
 
 
@@ -127,12 +135,22 @@ class BaseWrapperDataset(Dataset):
     """Base wrapper for datasets"""
     def __init__(self, dataset):
         self.dataset = dataset
+        self.epoch = 0
     
     def __len__(self):
         return len(self.dataset)
     
     def __getitem__(self, index):
         return self.dataset[index]
+
+    def set_epoch(self, epoch):
+        # Store epoch locally and forward if underlying dataset supports it
+        self.epoch = 0 if epoch is None else epoch
+        if hasattr(self.dataset, 'set_epoch'):
+            try:
+                self.dataset.set_epoch(self.epoch)
+            except Exception:
+                pass
 
 
 class AppendTokenDataset(BaseWrapperDataset):
@@ -144,7 +162,15 @@ class AppendTokenDataset(BaseWrapperDataset):
     def __getitem__(self, idx):
         item = self.dataset[idx]
         if isinstance(item, torch.Tensor):
-            return torch.cat([item, torch.tensor([self.token])])
+            # Ensure token tensor matches item's shape except in the last dimension
+            token_tensor = torch.tensor([self.token], dtype=item.dtype, device=item.device)
+            if item.dim() > 1:
+                # If item is multi-dimensional, expand token to match all dimensions except the last
+                # For example, if item is [1, N], token should be [1, 1]
+                expand_shape = list(item.shape)
+                expand_shape[-1] = 1
+                token_tensor = token_tensor.expand(*expand_shape)
+            return torch.cat([item, token_tensor], dim=item.dim() - 1)
         elif isinstance(item, list):
             return item + [self.token]
         return item
@@ -159,25 +185,63 @@ class PrependTokenDataset(BaseWrapperDataset):
     def __getitem__(self, idx):
         item = self.dataset[idx]
         if isinstance(item, torch.Tensor):
-            return torch.cat([torch.tensor([self.token]), item])
+            # Ensure token tensor matches item's shape except in the last dimension
+            token_tensor = torch.tensor([self.token], dtype=item.dtype, device=item.device)
+            if item.dim() > 1:
+                # If item is multi-dimensional, expand token to match all dimensions except the last
+                # For example, if item is [16, 10], token should be [16, 1]
+                expand_shape = list(item.shape)
+                expand_shape[-1] = 1
+                token_tensor = token_tensor.expand(*expand_shape)
+            return torch.cat([token_tensor, item], dim=item.dim() - 1)
         elif isinstance(item, list):
             return [self.token] + item
         return item
 
 
 class TokenizeDataset(BaseWrapperDataset):
-    """Tokenize dataset items using dictionary"""
-    def __init__(self, dataset, dictionary, **kwargs):
+    """Tokenize dataset items using dictionary, strict by default.
+
+    Supported inputs per sample:
+      - numpy array or tensor of numbers -> returned as torch.long
+      - numpy array/list/tuple of strings -> mapped via dictionary -> torch.long
+      - single string -> split by spaces then mapped -> torch.long
+
+    Any other type will raise TypeError to surface dataset issues early.
+    """
+    def __init__(self, dataset, dictionary, strict=True, **kwargs):
         super().__init__(dataset)
         self.dictionary = dictionary
+        self.strict = strict
     
     def __getitem__(self, idx):
         item = self.dataset[idx]
+        # single string -> split & map
         if isinstance(item, str):
-            # Simple string tokenization
             tokens = item.split()
-            return torch.tensor([self.dictionary.index(token) for token in tokens])
-        return item
+            return torch.tensor([self.dictionary.index(t) for t in tokens], dtype=torch.long)
+        # numpy array
+        if isinstance(item, np.ndarray):
+            if item.dtype.kind in ('U', 'S', 'O'):
+                flat = item.reshape(-1).tolist()
+                ids = [self.dictionary.index(str(t)) for t in flat]
+                return torch.tensor(ids, dtype=torch.long)
+            return torch.from_numpy(item).long()
+        # list/tuple
+        if isinstance(item, (list, tuple)):
+            if len(item) > 0 and isinstance(item[0], (str, bytes)):
+                ids = [self.dictionary.index(str(t)) for t in item]
+                return torch.tensor(ids, dtype=torch.long)
+            return torch.tensor(item, dtype=torch.long)
+        # torch tensor -> ensure long
+        if isinstance(item, torch.Tensor):
+            return item.long()
+        # unknown type
+        if self.strict:
+            raise TypeError(f"TokenizeDataset received unsupported type {type(item)} at idx={idx}")
+        # non-strict fallback: try string mapping
+        ids = [self.dictionary.index(str(item))]
+        return torch.tensor(ids, dtype=torch.long)
 
 
 class FromNumpyDataset(Dataset):
@@ -190,6 +254,46 @@ class FromNumpyDataset(Dataset):
     
     def __getitem__(self, idx):
         return torch.from_numpy(self.data[idx])
+
+
+class PrependCoordDataset(BaseWrapperDataset):
+    """Prepend coordinate point [0.0, 0.0, 0.0] to coordinate dataset"""
+    def __init__(self, dataset, **kwargs):
+        super().__init__(dataset)
+        self.bos_coord = torch.tensor([0.0, 0.0, 0.0])
+    
+    def __getitem__(self, idx):
+        item = self.dataset[idx]
+        # Convert to torch tensor if needed
+        if not isinstance(item, torch.Tensor):
+            item = torch.from_numpy(np.array(item)).float()
+        # Ensure item is of shape [N, 3]
+        if item.dim() == 1 and item.numel() % 3 == 0:
+            item = item.view(-1, 3)
+        elif item.dim() > 2:
+            item = item.view(-1, 3)
+        # Prepend BOS coordinate row [0.0, 0.0, 0.0]
+        return torch.cat([self.bos_coord.unsqueeze(0), item], dim=0)
+
+
+class AppendCoordDataset(BaseWrapperDataset):
+    """Append coordinate point [0.0, 0.0, 0.0] to coordinate dataset"""
+    def __init__(self, dataset, **kwargs):
+        super().__init__(dataset)
+        self.eos_coord = torch.tensor([0.0, 0.0, 0.0])
+    
+    def __getitem__(self, idx):
+        item = self.dataset[idx]
+        # Convert to torch tensor if needed
+        if not isinstance(item, torch.Tensor):
+            item = torch.from_numpy(np.array(item)).float()
+        # Ensure item is of shape [N, 3]
+        if item.dim() == 1 and item.numel() % 3 == 0:
+            item = item.view(-1, 3)
+        elif item.dim() > 2:
+            item = item.view(-1, 3)
+        # Append EOS coordinate row [0.0, 0.0, 0.0]
+        return torch.cat([item, self.eos_coord.unsqueeze(0)], dim=0)
 
 
 class RightPadDataset(BaseWrapperDataset):

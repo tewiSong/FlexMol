@@ -1,9 +1,7 @@
 import pytorch_lightning as pl
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from mymol.finetune import collate_fn
-from .load_data_2d import collate_fn_2d
-from .load_data_finetune_2d3d import collate_fn_2d3d
+from .load_data_finetune import collate_fn
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.optim.lr_scheduler import _LRScheduler
 import torch
@@ -51,40 +49,43 @@ class FinetuneLightningModule(pl.LightningModule):
         self.dictionary = dictionary
         self.task_name = task_name
         self.epochs = args.epoch
-        self.train_with_2d = args.train_with_2d
-        self.train_with_3d = args.train_with_3d
+        self.train_with_2d = getattr(args, 'train_with_2d', False)
+        self.train_with_3d = getattr(args, 'train_with_3d', True)
 
         self.loss_list_valid = []
         self.loss_list_test = []
 
     def train_dataloader(self):
-        if self.train_with_2d and self.train_with_3d:
-            dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        elif self.train_with_3d:
-            dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        else:
-             dataloader = DataLoader(self.train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
+        dataloader = DataLoader(
+            self.train_dataset,
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=self.num_workers,
+            collate_fn=lambda batch: collate_fn(batch, self.dictionary),
+        )
        
         return dataloader
 
     def val_dataloader(self):
-        if self.train_with_2d and self.train_with_3d:
-            dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        elif self.train_with_3d:
-            dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        else:
-             dataloader = DataLoader(self.val_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
+        dataloader = DataLoader(
+            self.val_dataset,
+            batch_size=self.batch_size,
+            shuffle=False,
+            num_workers=self.num_workers,
+            collate_fn=lambda batch: collate_fn(batch, self.dictionary),
+        )
        
         return dataloader
     
     def test_dataloader(self):
-        if self.train_with_2d and self.train_with_3d:
-            dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d3d(batch, self.dictionary))
-        elif self.train_with_3d:
-            dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn(batch, self.dictionary))
-        else:
-             dataloader = DataLoader(self.test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers, collate_fn=lambda batch: collate_fn_2d(batch, self.dictionary))
-       
+        dataloader = DataLoader(
+            self.test_dataset,
+            batch_size=self.batch_size,
+            shuffle=False,
+            num_workers=self.num_workers,
+            collate_fn=lambda batch: collate_fn(batch, self.dictionary),
+        )
+        
         return dataloader
 
     def forward(self, classification_head_name, **x):
@@ -92,31 +93,62 @@ class FinetuneLightningModule(pl.LightningModule):
 
     def training_step(self, batch, batch_idx):
         outputs = self(**batch, classification_head_name=self.task_name)
-        loss, sample_size, logging_output = self.loss_fn(output=outputs[0], sample=batch, is_training=True)
+    
+        if isinstance(outputs, dict):
+            if self.task_name in outputs:
+                preds = outputs[self.task_name]
+            elif 'logits' in outputs:
+                preds = outputs['logits']
+            else:
+                raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs.keys())}")
+        else:
+            preds = outputs
+        loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=True)
 
         # loss, sample_size, logging_output = self.loss_fn(net_output=outputs[0], sample=batch, reduce=True)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
         return loss
 
+    def on_validation_epoch_start(self):
+        self.loss_list_valid = []
+
     def validation_step(self, batch, batch_idx):
-        if not self.trainer.is_global_zero:
-            return
-        num_val_steps = self.trainer.num_val_batches[0]
         outputs_valid = self.model(**batch['net_input'], classification_head_name=self.task_name)
-        loss, sample_size, logging_output = self.loss_fn(output=outputs_valid[0], sample=batch, is_training=False)
-        # eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_valid[0])
-        self.log('val_loss', loss)
-        return logging_output
+        if isinstance(outputs_valid, dict):
+            if self.task_name in outputs_valid:
+                preds = outputs_valid[self.task_name]
+            elif 'logits' in outputs_valid:
+                preds = outputs_valid['logits']
+            else:
+                raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs_valid.keys())}")
+        else:
+            preds = outputs_valid
+        loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=False)
+        self.log('val_loss', loss, prog_bar=True, on_step=False, on_epoch=True)
+        # collect outputs on rank 0 to reduce
+        if self.trainer.is_global_zero:
+            self.loss_list_valid.append(logging_output)
+        return None
+
+    def on_test_epoch_start(self):
+        self.loss_list_test = []
 
     def test_step(self, batch, batch_idx):
-        if not self.trainer.is_global_zero:
-            return
-        num_val_steps = self.trainer.num_val_batches[0]
         outputs_test = self.model(**batch['net_input'], classification_head_name=self.task_name)
-        loss, sample_size, logging_output = self.loss_fn(output=outputs_test[0], sample=batch, is_training=False)
-        # eval_loss = self.loss_fn.compute_loss(sample=batch, net_output=outputs_test[0])
-        self.log('test_loss', loss)
-        return logging_output
+        if isinstance(outputs_test, dict):
+            if self.task_name in outputs_test:
+                preds = outputs_test[self.task_name]
+            elif 'logits' in outputs_test:
+                preds = outputs_test['logits']
+            else:
+                raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs_test.keys())}")
+        else:
+            preds = outputs_test
+        loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=False)
+        self.log('test_loss', loss, prog_bar=True, on_step=False, on_epoch=True)
+        if self.trainer.is_global_zero:
+            self.loss_list_test.append(logging_output)
+        return None
 
     def configure_optimizers(self):
         train_loader = self.train_dataloader()
@@ -135,43 +167,20 @@ class FinetuneLightningModule(pl.LightningModule):
         )
         return [optimizer], [{'scheduler': scheduler, 'interval': 'step'}]
 
-    def validation_epoch_end(self, outputs):
-        if not self.trainer.is_global_zero:
+    def on_validation_epoch_end(self):
+        if not self.trainer.is_global_zero or self.trainer.sanity_checking:
             return
-        if self.trainer.sanity_checking:
-            return
-        # all_outputs = self.all_gather(outputs)
-        loss_list_valid = outputs
-        result = self.loss_fn.reduce_metrics(loss_list_valid, 'valid', 11)
-        # self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # print(result[0])
+        result = self.loss_fn.reduce_metrics(self.loss_list_valid, 'valid', 11)
         self.log('val_res', result[0], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('val_res', result[1], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('val_res', result[2], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('val_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
         return result
 
-    def test_epoch_end(self, outputs):
-        if not self.trainer.is_global_zero:
+    def on_test_epoch_end(self):
+        if not self.trainer.is_global_zero or self.trainer.sanity_checking:
             return
-        if self.trainer.sanity_checking:
-            return
-        # all_outputs = self.all_gather(outputs)
-        loss_list = outputs
-        result = self.loss_fn.reduce_metrics(loss_list, 'test', 11)
+        result = self.loss_fn.reduce_metrics(self.loss_list_test, 'test', 11)
 
-        # 获取当前任务的 target_name
-        # target_names = ["mu", "homo", "lumo"]
 
-        # 输出每个目标的 MAE
-        # for i, target_name in enumerate(target_names):
-        #     mae = result[i]
-        #     logging.info(f"Target {target_name} MAE: {mae:.4f}")
-        #     print(f"Target {target_name} MAE: {mae:.4f}")
         for res in result:
             print(res)
-        # self.log('test_res', result, on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('test_res', result[0], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('test_res', result[1], on_step=False, on_epoch=True, prog_bar=True, logger=True)
-        # self.log('test_res', result[2], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+
         return result

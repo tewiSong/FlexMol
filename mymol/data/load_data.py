@@ -38,11 +38,15 @@ def pad_2d_unsqueeze(x, padlen):
 
 
 def collate_tokens_2d(values, pad_idx, left_pad=False, pad_to_length=None, pad_to_multiple=1):
-    """Convert a list of 1d tensors into a padded 2d tensor."""
+    """Convert a list of 1d tensors into a padded 2d tensor.
+    All tensors are kept on CPU; device movement is handled by the collate function.
+    """
     size = max(v.size(0) for v in values)
     size = size if pad_to_length is None else max(size, pad_to_length)
     if pad_to_multiple != 1 and size % pad_to_multiple != 0:
         size = int(((size - 0.1) // pad_to_multiple + 1) * pad_to_multiple)
+    
+    # Create result tensor on CPU (device movement handled by collate function)
     res = values[0].new(len(values), size, size).fill_(pad_idx)
 
     def copy_tensor(src, dst):
@@ -51,6 +55,7 @@ def collate_tokens_2d(values, pad_idx, left_pad=False, pad_to_length=None, pad_t
 
     for i, v in enumerate(values):
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
+    
     return res
 
 
@@ -112,7 +117,9 @@ def collate_2d_fn(batch, dictionary, device='cuda'):
 
 
 def collate_2d3d_fn(batch, dictionary, device='cuda'):
-    """Collate function for 2D+3D data"""
+    """Collate function for 2D+3D data.
+    All tensors are kept on CPU; PyTorch Lightning will automatically move them to the correct device.
+    """
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dictionary.pad())
     
@@ -153,20 +160,21 @@ def collate_2d3d_fn(batch, dictionary, device='cuda'):
 
     smi_name = [d['target.smi_name'] for d in batch]
 
+    # Keep all tensors on CPU; PyTorch Lightning will automatically move them to the correct device
     net_input, target = {
-        "src_tokens": src_tokens.to(device),
-        "src_coord": src_coord.to(device),
-        "src_distance": src_distance.to(device),
-        "src_edge_type": src_edge_type.to(device),
-        "src_edge_input": src_edge_input.to(device),
-        "src_spatial_pos": src_spatial_pos.to(device),
-        "src_node_feat": src_node_feat.to(device),
-        "src_in_degree": src_in_degree.to(device),
+        "src_tokens": src_tokens,
+        "src_coord": src_coord,
+        "src_distance": src_distance,
+        "src_edge_type": src_edge_type,
+        "src_edge_input": src_edge_input,
+        "src_spatial_pos": src_spatial_pos,
+        "src_node_feat": src_node_feat,
+        "src_in_degree": src_in_degree,
     }, {
-        "tokens_target": tokens_target.to(device),
-        "distance_target": distance_target.to(device),
-        "coord_target": coord_target.to(device),
-        "spatial_pos_target": spatial_pos_target.to(device),
+        "tokens_target": tokens_target,
+        "distance_target": distance_target,
+        "coord_target": coord_target,
+        "spatial_pos_target": spatial_pos_target,
         "smi_name": smi_name,
     }
 
@@ -174,57 +182,18 @@ def collate_2d3d_fn(batch, dictionary, device='cuda'):
 
 
 def load_2d_dataset(dictionary, mask_idx, split, args):
-    """Load 2D dataset for pretraining"""
-    # Try multiple possible paths
+    """Load 2D dataset for pretraining (expects prepared LMDB under unimol_2d_path)."""
     possible_paths = [
         os.path.join(args.unimol_2d_path, f'{split}.lmdb'),
-        os.path.join(args.unimol_2d_path, f'{split}2.lmdb'), 
-        os.path.join(args.unimol_2d_path, 'train.lmdb')
+        os.path.join(args.unimol_2d_path, f'{split}2.lmdb'),
     ]
-    
-    split_path = None
-    for path in possible_paths:
-        if os.path.exists(path):
-            split_path = path
-            break
-    
+    split_path = next((p for p in possible_paths if os.path.exists(p)), None)
     if split_path is None:
-        # Use train data for all splits if specific split not found
-        split_path = os.path.join(args.unimol_2d_path, 'train.lmdb')
-        
-        # Create minimal test dataset if file doesn't exist
-        if not os.path.exists(split_path):
-            print(f"Warning: Dataset file {split_path} not found. Creating minimal test dataset.")
-            # Create a minimal LMDB dataset
-            import lmdb
-            import pickle
-            
-            test_data = []
-            for i in range(10):  # 10 test molecules
-                mol_data = {
-                    'smi': f'CC{i}',
-                    'atoms': np.random.randint(1, 10, size=np.random.randint(5, 10)),
-                    'x': torch.randn(np.random.randint(5, 10), 9),  # Node features
-                    'edge_input': torch.zeros(np.random.randint(5, 10), np.random.randint(5, 10), 3, 3),
-                    'spatial_pos': torch.zeros(np.random.randint(5, 10), np.random.randint(5, 10)),
-                    'in_degree': torch.ones(np.random.randint(5, 10)),
-                }
-                test_data.append(mol_data)
-            
-            # Create directory if it doesn't exist
-            os.makedirs(os.path.dirname(split_path), exist_ok=True)
-            
-            # Create LMDB
-            env = lmdb.open(split_path, subdir=False, readonly=False, lock=False,
-                            readahead=False, meminit=False, max_readers=1,
-                            map_size=int(1e8))
-            
-            with env.begin(write=True) as txn:
-                for i, data in enumerate(test_data):
-                    txn.put(str(i).encode(), pickle.dumps(data))
-            
-            env.close()
-    
+        raise FileNotFoundError(
+            f"2D dataset missing for split='{split}'. Tried: {possible_paths}. "
+            f"Please build it via process_only_modal.py (modes=only2d)."
+        )
+
     raw_dataset = LMDBDataset(split_path)
     noise_type = 'uniform'
     noise = 1.0
@@ -301,75 +270,30 @@ def load_2d_dataset(dictionary, mask_idx, split, args):
 
 
 def load_3d_dataset(dictionary, mask_idx, split, args):
-    """Load 3D dataset for pretraining"""
-    # For training, try to find the dataset file
+    """Load 3D dataset for pretraining.
+    Supports either LMDB at unimol_3d_path/{train,valid}.lmdb or PKL at unimol_3d_path/{train,valid}.pkl.
+    """
+    base = args.unimol_3d_path
+    candidates = []
     if split == 'train':
-        split_path = os.path.join(args.unimol_3d_path, 'train.pkl')
+        candidates = [os.path.join(base, 'train.lmdb'), os.path.join(base, 'train.pkl')]
     else:
-        # Use LMDB for validation
-        split_path = os.path.join(os.path.dirname(args.dictionary_path), 'valid.lmdb')
-    
-    # Create minimal test dataset if file doesn't exist
-    if not os.path.exists(split_path):
-        print(f"Warning: Dataset file {split_path} not found. Creating minimal test dataset.")
-        # Create a minimal dataset for testing
-        if split_path.endswith('.pkl'):
-            # Create a minimal pickle dataset
-            import pickle
-            test_data = []
-            for i in range(10):  # 10 test molecules
-                mol_data = {
-                    'smi': f'CC{i}',
-                    'atoms': np.random.randint(1, 10, size=np.random.randint(5, 10)),
-                    'coordinates': np.random.randn(np.random.randint(5, 10), 3).astype(np.float32),
-                }
-                test_data.append(mol_data)
-            
-            # Create directory if it doesn't exist
-            os.makedirs(os.path.dirname(split_path), exist_ok=True)
-            
-            # Save as pickle
-            with open(split_path, 'wb') as f:
-                pickle.dump(test_data, f)
-            
+        candidates = [os.path.join(base, 'valid.lmdb'), os.path.join(base, 'valid.pkl')]
+    split_path = next((p for p in candidates if os.path.exists(p)), None)
+    if split_path is None:
+        raise FileNotFoundError(
+            f"3D dataset missing for split='{split}'. Tried: {candidates}. "
+            f"Please build it via process_only_modal.py (modes=only3d)."
+        )
+
+    if split_path.endswith('.lmdb'):
+        raw_dataset = LMDBDataset(split_path)
+    else:
+        # Try V2 then V3
+        try:
             raw_dataset = PickleDatasetV2(split_path)
-        else:
-            # Create a minimal LMDB dataset
-            import lmdb
-            test_data = []
-            for i in range(10):  # 10 test molecules
-                mol_data = {
-                    'smi': f'CC{i}',
-                    'atoms': np.random.randint(1, 10, size=np.random.randint(5, 10)),
-                    'coordinates': np.random.randn(np.random.randint(5, 10), 3).astype(np.float32),
-                }
-                test_data.append(mol_data)
-            
-            # Create directory if it doesn't exist
-            os.makedirs(os.path.dirname(split_path), exist_ok=True)
-            
-            # Create LMDB
-            env = lmdb.open(split_path, subdir=False, readonly=False, lock=False,
-                            readahead=False, meminit=False, max_readers=1,
-                            map_size=int(1e8))
-            
-            with env.begin(write=True) as txn:
-                for i, data in enumerate(test_data):
-                    txn.put(str(i).encode(), pickle.dumps(data))
-            
-            env.close()
-            
-            raw_dataset = LMDBDataset(split_path)
-    else:
-        # Load existing dataset
-        if split_path.endswith('.pkl'):
-            # Try V2 first (no gzip), then V3 if that fails
-            try:
-                raw_dataset = PickleDatasetV2(split_path)
-            except:
-                raw_dataset = PickleDatasetV3(split_path)
-        else:
-            raw_dataset = LMDBDataset(split_path)
+        except Exception:
+            raw_dataset = PickleDatasetV3(split_path)
     
     noise_type = 'uniform'
     noise = 1.0
@@ -424,16 +348,29 @@ def load_3d_dataset(dictionary, mask_idx, split, args):
         tgt_dataset = PrependAndAppend(encoder_target_dataset, dictionary.pad(), dictionary.pad())
         encoder_node_feat = PrependAndAppend(encoder_node_feat, dictionary.bos(), dictionary.eos())
         encoder_in_degree = PrependAndAppend(encoder_in_degree, dictionary.bos(), dictionary.eos())
-        coord_dataset = FromNumpyDataset(coord_dataset)
-        coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
-        distance_dataset = DistanceDataset(coord_dataset)
+
+        # Coordinates: align with original pipeline
+        # - src_coord/src_distance come from masked/noisy coordinates (expand_dataset)
+        # - coord_target/distance_target come from original coordinates (dataset)
+        from .pytorch_datasets import PrependCoordDataset, AppendCoordDataset, FromNumpyDataset
+
+        # net_input (masked/noisy)
+        src_coord_dataset = PrependCoordDataset(encoder_coord_dataset)
+        src_coord_dataset = AppendCoordDataset(src_coord_dataset)
+        src_distance_dataset = DistanceDataset(src_coord_dataset)
+
+        # target (clean/original)
+        coord_target_dataset = FromNumpyDataset(coord_dataset)
+        coord_target_dataset = PrependCoordDataset(coord_target_dataset)
+        coord_target_dataset = AppendCoordDataset(coord_target_dataset)
+        distance_target_dataset = DistanceDataset(coord_target_dataset)
         
         edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
 
         return {
             "src_tokens": src_dataset,
-            "src_coord": coord_dataset,
-            "src_distance": distance_dataset,
+            "src_coord": src_coord_dataset,
+            "src_distance": src_distance_dataset,
             "src_edge_type": edge_type,
             'src_edge_input': encoder_edge_input_dataset,
             'src_spatial_pos': encoder_spatial_pos_dataset,
@@ -441,8 +378,8 @@ def load_3d_dataset(dictionary, mask_idx, split, args):
             'src_in_degree': encoder_in_degree,
         }, {
             "tokens_target": tgt_dataset,
-            "distance_target": distance_dataset,
-            "coord_target": coord_dataset,
+            "distance_target": distance_target_dataset,
+            "coord_target": coord_target_dataset,
             "smi_name": smi_dataset,
             'spatial_pos_target': target_spatial_pos,
         }
@@ -454,43 +391,13 @@ def load_3d_dataset(dictionary, mask_idx, split, args):
 
 
 def load_2d3d_dataset(dictionary, mask_idx, split, args):
-    """Load 2D+3D dataset for pretraining"""
+    """Load 2D+3D dataset for pretraining (expects existing LMDB at args.data_path)."""
     split_path = args.data_path
-    
-    # Create minimal test dataset if file doesn't exist
     if not os.path.exists(split_path):
-        print(f"Warning: Dataset file {split_path} not found. Creating minimal test dataset.")
-        # Create a minimal LMDB dataset
-        import lmdb
-        import pickle
-        
-        test_data = []
-        for i in range(10):  # 10 test molecules
-            mol_data = {
-                'smi': f'CC{i}',
-                'atoms': np.random.randint(1, 10, size=np.random.randint(5, 10)),
-                'coordinates': np.random.randn(np.random.randint(5, 10), 3).astype(np.float32),
-                'x': torch.randn(np.random.randint(5, 10), 9),  # Node features
-                'edge_input': torch.zeros(np.random.randint(5, 10), np.random.randint(5, 10), 3, 3),
-                'spatial_pos': torch.zeros(np.random.randint(5, 10), np.random.randint(5, 10)),
-                'in_degree': torch.ones(np.random.randint(5, 10)),
-            }
-            test_data.append(mol_data)
-        
-        # Create directory if it doesn't exist
-        os.makedirs(os.path.dirname(split_path), exist_ok=True)
-        
-        # Create LMDB
-        env = lmdb.open(split_path, subdir=False, readonly=False, lock=False,
-                        readahead=False, meminit=False, max_readers=1,
-                        map_size=int(1e8))
-        
-        with env.begin(write=True) as txn:
-            for i, data in enumerate(test_data):
-                txn.put(str(i).encode(), pickle.dumps(data))
-        
-        env.close()
-    
+        raise FileNotFoundError(
+            f"2D+3D dataset not found at {split_path}. Please point pretrain_args.data_path to an existing LMDB."
+        )
+
     raw_dataset = LMDBDataset(split_path)
     
     noise_type = getattr(args, 'noise_type', 'uniform')
@@ -550,8 +457,11 @@ def load_2d3d_dataset(dictionary, mask_idx, split, args):
         tgt_dataset = PrependAndAppend(encoder_target_dataset, dictionary.pad(), dictionary.pad())
         encoder_node_feat = PrependAndAppend(encoder_node_feat, dictionary.bos(), dictionary.eos())
         encoder_in_degree = PrependAndAppend(encoder_in_degree, dictionary.bos(), dictionary.eos())
-        coord_dataset = FromNumpyDataset(coord_dataset)
-        coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
+        # coord_dataset is already a KeyDataset returning tensor, no need for FromNumpyDataset
+        # For coordinates, add full coordinate point [0.0, 0.0, 0.0] instead of single 0.0
+        from .pytorch_datasets import PrependCoordDataset, AppendCoordDataset
+        coord_dataset = PrependCoordDataset(coord_dataset)
+        coord_dataset = AppendCoordDataset(coord_dataset)
         distance_dataset = DistanceDataset(coord_dataset)
         
         edge_type = EdgeTypeDataset(src_dataset, len(dictionary))

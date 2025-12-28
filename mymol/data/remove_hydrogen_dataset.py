@@ -16,16 +16,12 @@ class RemoveHydrogenDataset(BaseWrapperDataset):
         remove_hydrogen=False,
         remove_polar_hydrogen=False,
     ):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.atoms = atoms
         self.coordinates = coordinates
         self.remove_hydrogen = remove_hydrogen
         self.remove_polar_hydrogen = remove_polar_hydrogen
         self.set_epoch(None)
-
-    def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
-        self.epoch = epoch
 
     @lru_cache(maxsize=16)
     def __cached_item__(self, index: int, epoch: int):
@@ -68,7 +64,7 @@ class RemoveHydrogenDataset2D3D(BaseWrapperDataset):
         remove_hydrogen=False,
         remove_polar_hydrogen=False,
     ):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.atoms = atoms
         self.coordinates = coordinates
         self.remove_hydrogen = remove_hydrogen
@@ -78,10 +74,6 @@ class RemoveHydrogenDataset2D3D(BaseWrapperDataset):
         # self.edge_input = edge_input
         # self.spatial_pos = spatial_pos
         self.set_epoch(None)
-
-    def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
-        self.epoch = epoch
 
     @lru_cache(maxsize=16)
     def __cached_item__(self, index: int, epoch: int):
@@ -132,7 +124,7 @@ class RemoveHydrogenDataset2D(BaseWrapperDataset):
         remove_hydrogen=False,
         remove_polar_hydrogen=False,
     ):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.atoms = atoms
         # self.coordinates = coordinates
         self.remove_hydrogen = remove_hydrogen
@@ -142,10 +134,6 @@ class RemoveHydrogenDataset2D(BaseWrapperDataset):
         # self.edge_input = edge_input
         # self.spatial_pos = spatial_pos
         self.set_epoch(None)
-
-    def set_epoch(self, epoch, **unused):
-        super().set_epoch(epoch)
-        self.epoch = epoch
 
     @lru_cache(maxsize=16)
     def __cached_item__(self, index: int, epoch: int):
@@ -174,7 +162,6 @@ class RemoveHydrogenDataset2D(BaseWrapperDataset):
                     end_idx = i + 1
             if end_idx != 0:
                 atoms = atoms[:-end_idx]
-                coordinates = coordinates[:-end_idx]
         dd[self.atoms] = atoms
         # dd[self.coordinates] = coordinates.astype(np.float32)
         return dd

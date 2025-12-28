@@ -75,6 +75,7 @@ class TransformerEncoderWithPair(nn.Module):
     # stw
     def _share_attention_parameters(self):
         for i, layer in enumerate(self.layers):
+            # Share packed in_proj and out_proj parameters to match checkpoint naming
             layer.self_attn.in_proj.weight = self.shared_attention_layer.self_attn.in_proj.weight
             layer.self_attn.in_proj.bias = self.shared_attention_layer.self_attn.in_proj.bias
             layer.self_attn.out_proj.weight = self.shared_attention_layer.self_attn.out_proj.weight
@@ -93,11 +94,11 @@ class TransformerEncoderWithPair(nn.Module):
         x = self.emb_layer_norm(emb)
         x = F.dropout(x, p=self.emb_dropout, training=self.training)
 
-        # account for padding while computing the representation
+        # Enforce strict shape contract instead of silent narrowing
         if padding_mask is not None:
-            if x.size(1) != padding_mask.size(1):
-                x=x.narrow(1, 0, padding_mask.size(1))
-                attn_mask = attn_mask.narrow(1, 0, padding_mask.size(1)).narrow(2, 0, padding_mask.size(1))
+            assert x.size(1) == padding_mask.size(1), (
+                f"Encoder: sequence length mismatch, x L={x.size(1)} vs padding_mask L={padding_mask.size(1)}"
+            )
             x = x * (1 - padding_mask.unsqueeze(-1).type_as(x))
         seq_len = x.size(1)
         input_attn_mask = attn_mask

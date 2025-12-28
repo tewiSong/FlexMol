@@ -1,8 +1,7 @@
-Uni-Core/
 logs/
 .idea/
 __pycache__/
-data/dataset/paired/
+dataset
 mymol/__pycache__/
 mymol/data/__pycache__/
 mymol/run/__pycache__/
@@ -12,3 +11,7 @@ log/
 tensorboard/
 tb_logs/
 conf/
+build/
+*.*.err
+*.*.out
+models/

@@ -190,16 +190,20 @@ def main():
         # accelerator='cpu',
         callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_false",  # Updated for PyTorch Lightning 2.x
+        strategy="ddp_find_unused_parameters_true",  # Enable unused parameter detection for DDP
         devices="auto",  # Auto-detect available devices
         num_nodes=1,
         precision=16 if cfg.pretrain_args.device == "cuda" else 32  # Mixed precision for faster training
     )
-
     
-    trainer.fit(lightning_module)
+    # Full resume from checkpoint if provided in YAML
+    ckpt_path = getattr(cfg.pretrain_args, 'init_checkpoint', None)
+    if ckpt_path and os.path.exists(ckpt_path):
+        print(f"Resuming training from checkpoint: {ckpt_path}")
+        trainer.fit(lightning_module, ckpt_path=ckpt_path)
+    else:
+        trainer.fit(lightning_module)
 
 if __name__ == '__main__':
     mp.set_start_method("spawn")
     main()
-

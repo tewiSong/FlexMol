@@ -28,6 +28,17 @@ class CroppingDataset(BaseWrapperDataset):
         dd = self.dataset[index].copy()
         atoms = dd[self.atoms]
         coordinates = dd[self.coordinates]
+        
+        # Handle case where coordinates is a list (from Add2DConformerDataset)
+        if isinstance(coordinates, list):
+            # If coordinates is a list, use the first element (3D coordinates)
+            # The list format is [3d_coords, 2d_coords] from data_augmentation
+            coordinates = coordinates[0] if len(coordinates) > 0 else coordinates
+        
+        # Ensure coordinates is a numpy array
+        if not isinstance(coordinates, np.ndarray):
+            coordinates = np.array(coordinates)
+        
         if self.max_atoms and len(atoms) > self.max_atoms:
             with data_utils.numpy_seed(self.seed, epoch, index):
                 index = np.random.choice(len(atoms), self.max_atoms, replace=False)

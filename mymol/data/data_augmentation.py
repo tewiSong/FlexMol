@@ -64,7 +64,13 @@ class Add2DConformerDataset(BaseWrapperDataset):
         smi = self.dataset[index][self.smi]
         coordinates_2d = smi2_2Dcoords(smi)
         coordinates = self.dataset[index][self.coordinates]
-        coordinates.append(coordinates_2d)
+        # Handle both list and numpy array cases
+        if isinstance(coordinates, np.ndarray):
+            # If coordinates is a numpy array, convert to list and append
+            coordinates = [coordinates, coordinates_2d]
+        else:
+            # If coordinates is already a list, append to it
+            coordinates.append(coordinates_2d)
         return {"smi": smi, "atoms": atoms, "coordinates": coordinates}
 
     def __getitem__(self, index: int):
@@ -91,7 +97,13 @@ class Add2DConformerDataset2D3D(BaseWrapperDataset):
         smi = self.dataset[index][self.smi]
         coordinates_2d = smi2_2Dcoords(smi)
         coordinates = self.dataset[index][self.coordinates]
-        coordinates.append(coordinates_2d)
+        # Handle both list and numpy array cases
+        if isinstance(coordinates, np.ndarray):
+            # If coordinates is a numpy array, convert to list and append
+            coordinates = [coordinates, coordinates_2d]
+        else:
+            # If coordinates is already a list, append to it
+            coordinates.append(coordinates_2d)
         return {
             "atoms": atoms,
             "coordinates": coordinates,

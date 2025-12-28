@@ -121,6 +121,18 @@ class MaskPointsDataset(BaseWrapperDataset):
         ret = {}
         with data_utils.numpy_seed(self.seed, epoch, index):
             item = self.dataset[index] # tensor([ 4,  4,  4,  4,  4,  4,  4,  4,  4, 10,  5,  5,  6,  6,  6])
+            # Ensure item is a numpy array of integers
+            if isinstance(item, torch.Tensor):
+                item = item.cpu().numpy()
+            elif not isinstance(item, np.ndarray):
+                item = np.array(item)
+            # Convert to integers if needed (handle string tokens)
+            if item.dtype == object or item.dtype.kind in ['U', 'S']:
+                # If item contains strings, try to convert using dictionary
+                item = np.array([self.vocab.index(token) if isinstance(token, str) else int(token) for token in item])
+            else:
+                item = item.astype(np.int64)
+            
             coord = self.coord_dataset[index]
             sz = len(item)
             # don't allow empty sequence
@@ -131,11 +143,11 @@ class MaskPointsDataset(BaseWrapperDataset):
                 self.mask_prob * sz
                 + np.random.rand()
             )
-            mask_idc = np.random.choice(sz, num_mask, replace=False) # array([0, 7])
-            mask = np.full(sz, False) # array([False, False, False, False, False, False, False, False, False, False, False, False, False, False, False])
-            mask[mask_idc] = True # array([ True, False, False, False, False, False, False,  True, False, False, False, False, False, False, False])
+            mask_idc = np.random.choice(sz, num_mask, replace=False)
+            mask = np.full(sz, False, dtype=bool)
+            mask[mask_idc] = True
             
-            ret["targets"] = np.full(len(mask), self.pad_idx)
+            ret["targets"] = np.full(len(mask), self.pad_idx, dtype=np.int64)
             ret["targets"][mask] = item[mask]
             ret["targets"] = torch.from_numpy(ret["targets"]).long()
 

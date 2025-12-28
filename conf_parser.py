@@ -20,6 +20,7 @@ class Cfg:
         with open(file_path, "r") as f:
             conf = yaml.safe_load(f)
             self.pretrain_args = DictToObject(conf.get('pretrain_args', {}))
+            self.preprocess_args = DictToObject(conf.get('preprocess_args', {}))
             self.finetune_args = DictToObject(conf.get('finetune_args', {}))
             self.generation_args = DictToObject(conf.get('generation_args', {}))
             self.pretrain_3d_args = DictToObject(conf.get('pretrain_3d_args', {}))

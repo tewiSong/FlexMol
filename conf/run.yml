@@ -1,20 +1,20 @@
+preprocess_args:
+  sdf_path: dataset/pcqm4m-v2-train.sdf
+  lmdb_path: dataset/paired/pcqm_nf.lmdb
 pretrain_args:
-  dataset_name: pcqm_2048dim
-  data_path: /home/beihang/stw/dataset/pcqm_nf.lmdb
-  dictionary_path: /home/beihang/stw/dataset/unimol_pretrain/dict.txt
-  unimol_2d_path: /home/beihang/stw/dataset/unimol_2d_2m
-  unimol_3d_path: /home/beihang/stw/dataset/unimol_3d_1m
-  finetune_2d3d_path: /home/beihang/stw/dataset/finetune_2d3d
-  molecular_property_path: /home/beihang/stw/dataset/molecular_property_prediction
-  conformation_generation_path: /home/beihang/stw/dataset/conformation_generation
+  dataset_name: pcqm
+  data_path: /home/songt/plMyMol/dataset/paired/pcqm_nf.lmdb
+  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
+  unimol_2d_path: 
+  unimol_3d_path: 
   max_atoms: 256
   conf_size: 11
   model_name: unimol
   mode: train
   train_with_2d: True
   train_with_3d: True
-  init_2d_expert_path: tb_logs/pcqm/version_71/checkpoints/best-checkpoint.ckpt
-  init_3d_expert_path: tb_logs/pcqm/version_68/checkpoints/best-checkpoint.ckpt
+  init_2d_expert_path: 
+  init_3d_expert_path: 
   val_check_interval: 50
   multi_hop_max_dist: 200
   classification_head_name: 
@@ -40,25 +40,24 @@ pretrain_args:
   cooldown_rate: 1.4
   temperature: 0.2
   cs_loss: 2.0
-  # cs_loss: 0.0
   rec_loss: 1.5
-  # rec_loss: 0.0
   nf_loss: 10
-  encoder_layers: 4
-  decoder_layers: 4
+  encoder_layers: 8
+  decoder_layers: 8
+  encoder_attention_heads: 64
   max_steps: 100000000
   epoch: 30
   dropout: 0.1
   valid_steps: 10000
   num_workers: 0
-  init_checkpoint:
+  init_checkpoint: models/best-checkpoint_183.ckpt
   task_name:
   wd: 0.0001
   device: cuda
 finetune_args:
-  dictionary_path: /home/beihang/stw/dataset/unimol_pretrain/dict.txt
-  finetune_2d3d_path: /home/beihang/stw/dataset/finetune_2d3d
-  molecular_property_path: /home/beihang/stw/dataset/molecular_property_prediction
+  dictionary_path: dataset/dict.txt
+  finetune_2d3d_path: 
+  molecular_property_path: dataset/molecular_property_prediction
   do_train: True
   do_validate: True
   do_test: True
@@ -77,7 +76,7 @@ finetune_args:
   mode: train
   max_atoms: 256
   multi_hop_max_dist: 500
-  model_path: tb_logs/unimol3d/best-checkpoint_3d.ckpt
+  model_path: models/best-checkpoint_3d.ckpt
   task_name: qm9dft
   train_with_2d: False
   train_with_3d: True
@@ -93,7 +92,7 @@ finetune_args:
   save_metric: val
   device: cuda
 generation_args:
-  dictionary_path: /home/beihang/stw/dataset/unimol_pretrain/dict.txt
+  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
   conformation_generation_path: /home/beihang/stw/dataset/conformation_generation
   smooth: 0.1
   topN: 20
@@ -146,8 +145,8 @@ generation_args:
   masked_dist_loss: 1
 pretrain_3d_args:
   dataset_name: unimol3d_1024dim
-  dictionary_path: /home/beihang/stw/dataset/unimol_pretrain/dict.txt
-  unimol_3d_path: /home/beihang/stw/dataset/unimol_3d_1m
+  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
+  unimol_3d_path: data/only3d
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -181,23 +180,7 @@ pretrain_3d_args:
   init_checkpoint:
   task_name:
   wd: 0.0001
-  # pretrain_model_path: tb_logs/pcqm/version_183/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: /home/stw/plMyMol/tb_logs/pcqm/version_3/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_9/checkpoints/epoch=1-step=166668.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_9/checkpoints/epoch=0-step=83334.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d/version_8/checkpoints/epoch=0-step=41667.ckpt
-  # pretrain_model_path: tb_logs/unimol2d/version_5/checkpoints/epoch=0-step=83334.ckpt
-  # pretrain_model_path: tb_logs/unimol2d/version_6/checkpoints/epoch=0-step=83334.ckpt
-  # pretrain_model_path: tb_logs/unimol2d/version_7/checkpoints/epoch=0-step=83334.ckpt
-  # pretrain_model_path: tb_logs/pcqm_norec/version_1/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/pcqm_layer6/version_0/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/pcqm_nocs/version_4/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/unimol2d3d/4layer/best-checkpoint_4layer.ckpt
-  # pretrain_model_path: tb_logs/unimol2d3d/v68/best-checkpoint_68.ckpt
-  # pretrain_model_path: tb_logs/pcqm_200hop/version_2/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/pcqm_400hop/version_3/checkpoints/best-checkpoint.ckpt
-  pretrain_model_path: tb_logs/pcqm_1024dim/version_0/checkpoints/best-checkpoint.ckpt
+  pretrain_model_path: models/best-checkpoint_183.ckpt
   masked_token_loss: 2
   masked_coord_loss: 5
   masked_dist_loss: 10
@@ -209,8 +192,8 @@ pretrain_3d_args:
   device: cuda
 pretrain_2d_args:
   dataset_name: unimol2d_200hop
-  dictionary_path: /home/beihang/stw/dataset/unimol_pretrain/dict.txt
-  unimol_2d_path: /home/beihang/stw/dataset/unimol_2d_2m
+  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
+  unimol_2d_path: data/only2d
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -244,13 +227,7 @@ pretrain_2d_args:
   init_checkpoint:
   task_name:
   wd: 0.0001
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/pcqm/version_4/checkpoints/epoch28.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v183/best-checkpoint.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
-  # pretrain_model_path: /home/skl/stw/plMyMol/tb_logs/unimol2d3d/v195/best_train_loss_model_195.ckpt
-  # pretrain_model_path: tb_logs/unimol1m_183/version_1/checkpoints/best-checkpoint.ckpt
-  # pretrain_model_path: tb_logs/pcqm_2donly/version_3/checkpoints/best-checkpoint.ckpt
-  pretrain_model_path: tb_logs/pcqm_200hop/version_2/checkpoints/best-checkpoint.ckpt
+  pretrain_model_path: models/best-checkpoint_183.ckpt
   masked_token_loss: 2
   mask_delta_coord_loss: 1
   masked_delta_dist_loss: 1

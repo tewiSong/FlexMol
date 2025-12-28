@@ -26,7 +26,7 @@ def mol2graph(mol):
         atom_features_list = []
         for atom in mol.GetAtoms():
             atom_features_list.append(atom_to_feature_vector(atom))
-        x = np.array(atom_features_list, dtype = np.int64)
+        x = np.array(atom_features_list, dtype = np.int32)
 
         # bonds
         num_bond_features = 3  # bond type, bond stereo, is_conjugated
@@ -47,22 +47,22 @@ def mol2graph(mol):
                 edge_features_list.append(edge_feature)
 
             # data.edge_index: Graph connectivity in COO format with shape [2, num_edges]
-            edge_index = np.array(edges_list, dtype = np.int64).T
+            edge_index = np.array(edges_list, dtype = np.int32).T
 
             # data.edge_attr: Edge feature matrix with shape [num_edges, num_edge_features]
-            edge_attr = np.array(edge_features_list, dtype = np.int64)
+            edge_attr = np.array(edge_features_list, dtype = np.int32)
 
         else:   # mol has no bonds
-            edge_index = np.empty((2, 0), dtype = np.int64)
-            edge_attr = np.empty((0, num_bond_features), dtype = np.int64)
+            edge_index = np.empty((2, 0), dtype = np.int32)
+            edge_attr = np.empty((0, num_bond_features), dtype = np.int32)
 
         # positions
         positions = mol.GetConformer().GetPositions()
 
         graph = dict()
-        graph['edge_index'] = torch.from_numpy(edge_index).to(torch.int64)
-        graph['edge_feat'] = torch.from_numpy(edge_attr).to(torch.int64)
-        graph['node_feat'] = torch.from_numpy(x).to(torch.int64)
+        graph['edge_index'] = torch.from_numpy(edge_index).to(torch.int32)
+        graph['edge_feat'] = torch.from_numpy(edge_attr).to(torch.int32)
+        graph['node_feat'] = torch.from_numpy(x).to(torch.int32)
         graph['num_nodes'] = len(x)
         graph['position'] = positions
 
@@ -74,16 +74,15 @@ def mol2graph(mol):
 import os
 from conf_parser import Cfg
 
-# 从配置文件读取路径
 cfg = Cfg('run.yml')
-sdf_path = os.path.join(os.path.dirname(cfg.pretrain_args.data_path), 'pcqm4m-v2-train.sdf')
+sdf_path = cfg.preprocess_args.sdf_path
 graph_pos_list = Chem.SDMolSupplier(sdf_path)
 # print(len(graph_pos_list))
 
 
 
 env_new = lmdb.open(
-        'pcqm_nf.lmdb',
+        cfg.preprocess_args.lmdb_path,
         subdir=False,
         readonly=False,
         lock=False,
@@ -112,13 +111,24 @@ edge_input_list = []
 xs = []
 
 feat_max = 0
-for i, mol in tqdm(enumerate(graph_pos_list)):
+total_mols = len(graph_pos_list)
+success_count = 0
+failed_count = 0
+
+print(f"Total molecules to process: {total_mols}")
+
+for i, mol in tqdm(enumerate(graph_pos_list), total=total_mols, desc="Processing molecules"):
 
     
 
     graph = mol2graph(mol)
 
-    edge_attr, edge_index, x = graph['edge_feat'], graph['edge_index'].to(torch.int64), graph['node_feat']
+    if graph is None:
+        failed_count += 1
+        tqdm.write(f'None value at index {i} (failed: {failed_count})')
+        continue
+
+    edge_attr, edge_index, x = graph['edge_feat'], graph['edge_index'].to(torch.long), graph['node_feat']
 
     N = x.size(0)
     x = convert_to_single_emb(x)
@@ -127,56 +137,59 @@ for i, mol in tqdm(enumerate(graph_pos_list)):
     adj = torch.zeros([N, N], dtype=torch.bool)
     adj[edge_index[0, :], edge_index[1, :]] = True
 
-    in_degree = adj.long().sum(dim=1).view(-1)
+    in_degree = adj.int().sum(dim=1).view(-1).to(torch.int32)
     # print(in_degree)
 
     if len(edge_attr.size()) == 1:
         edge_attr = edge_attr[:, None]
-    attn_edge_type = torch.zeros([N, N, edge_attr.size(-1)], dtype=torch.long)
+    attn_edge_type = torch.zeros([N, N, edge_attr.size(-1)], dtype=torch.int32)
     attn_edge_type[edge_index[0, :], edge_index[1, :]
-                   ] = convert_to_single_emb(edge_attr) + 1
+                   ] = (convert_to_single_emb(edge_attr) + 1).to(torch.int32)
 
     shortest_path_result, path = algos.floyd_warshall(adj.numpy())
 
     max_dist = np.amax(shortest_path_result)
     edge_input = algos.gen_edge_input(max_dist, path, attn_edge_type.numpy())
 
-    spatial_pos = torch.from_numpy((shortest_path_result)).long()
+    spatial_pos = torch.from_numpy((shortest_path_result)).int().to(torch.int32)
     attn_bias = torch.zeros(
         [N + 1, N + 1], dtype=torch.float)  # with graph token
-    edge_input=torch.from_numpy(edge_input).long()
+    edge_input=torch.from_numpy(edge_input).int().to(torch.int32)
 
-    if graph is not None:
-   
-        atoms = mol.GetAtoms()
-        atom_symbols = [atom.GetSymbol() for atom in atoms]
-        
-        smiles = Chem.MolToSmiles(mol)
+    atoms = mol.GetAtoms()
+    atom_symbols = [atom.GetSymbol() for atom in atoms]
     
-        positions = np.array(graph['position'], dtype=np.float32)
+    smiles = Chem.MolToSmiles(mol)
 
+    positions = np.array(graph['position'], dtype=np.float32)
 
+    # Convert all integer tensors to int32 to reduce storage size
+    lmdb_mol = pickle.dumps(
+        {
+        "atoms": atom_symbols,
+        "coordinates": positions,
+        "smi": smiles,
+        "edge_index": edge_index.to(torch.int32),
+        "edge_input": edge_input.to(torch.int32),
+        "spatial_pos": spatial_pos.to(torch.int32),
+        "in_degree": in_degree.to(torch.int32),
+        "x": x.to(torch.int32)
+        },
+        protocol=-1,
+        )
 
-        lmdb_mol = pickle.dumps(
-            {
-            "atoms": atom_symbols,
-            "coordinates": positions,
-            "smi": smiles,
-            "edge_index": edge_index,
-            "edge_input": edge_input,
-            "spatial_pos": spatial_pos,
-            "in_degree": in_degree,
-            "x": x
-            },
-            protocol=-1,
-            )
+    txn_write.put(f"{i}".encode("ascii"), lmdb_mol)
+    success_count += 1
 
-        txn_write.put(f"{i}".encode("ascii"), lmdb_mol)
+    # Periodically commit and update progress
+    if (i + 1) % 1000 == 0:
+        txn_write.commit()
+        txn_write = env_new.begin(write=True)
 
-    else:
-        print('None value')
-
-    
+print(f"\nProcessing complete!")
+print(f"  Successfully processed: {success_count}")
+print(f"  Failed/Skipped: {failed_count}")
+print(f"  Total: {success_count + failed_count}")
 
 txn_write.commit()
 env_new.close()

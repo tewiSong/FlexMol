@@ -73,6 +73,7 @@ class TransformerDecoderWithPair(nn.Module):
     # stw
     def _share_attention_parameters(self):
         for i, layer in enumerate(self.layers):
+            # Decoder SelfMultiheadAttention uses a single in_proj (QKV packed) and out_proj
             layer.self_attn.in_proj.weight = self.shared_attention_layer.self_attn.in_proj.weight
             layer.self_attn.in_proj.bias = self.shared_attention_layer.self_attn.in_proj.bias
             layer.self_attn.out_proj.weight = self.shared_attention_layer.self_attn.out_proj.weight
@@ -88,6 +89,25 @@ class TransformerDecoderWithPair(nn.Module):
         encoder_attn_bias: Optional[torch.Tensor] = None,
         encoder_padding_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+
+        # Enforce contract: all tensors use [B,L,H] (or [B*H,L,L] for bias)
+        assert emb.dim() == 3, f"Decoder expects emb [B,L,H], got {emb.shape}"
+        if encoder_out is not None:
+            assert encoder_out.dim() == 3 and encoder_out.size(0) == emb.size(0), (
+                f"Decoder encoder_out must be [B,L,H], got {encoder_out.shape}"
+            )
+        if padding_mask is not None:
+            assert padding_mask.dim() == 2 and padding_mask.size(0) == emb.size(0) and padding_mask.size(1) == emb.size(1), (
+                f"Decoder padding_mask must be [B,L], got {padding_mask.shape}, emb {emb.shape}"
+            )
+        if attn_mask is not None:
+            assert attn_mask.dim() == 3 and attn_mask.size(-1) == emb.size(1) and attn_mask.size(-2) == emb.size(1), (
+                f"Decoder attn_mask must be [B*H,L,L], got {attn_mask.shape}, L={emb.size(1)}"
+            )
+        if encoder_attn_bias is not None and encoder_out is not None:
+            assert encoder_attn_bias.dim() == 3 and encoder_attn_bias.size(-1) == encoder_out.size(1), (
+                f"Decoder encoder_attn_bias must be [B*H,L,L], got {encoder_attn_bias.shape}, L={encoder_out.size(1)}"
+            )
 
         bsz = emb.size(0)
         

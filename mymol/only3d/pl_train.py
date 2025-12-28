@@ -18,7 +18,6 @@ from conf_parser import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss3D
 from mymol.only3d import MyLightningModule
-# Use native PyTorch Dictionary
 from mymol.data.pytorch_datasets import Dictionary
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
@@ -72,7 +71,7 @@ def main():
         hparam_dict.update(hparam.__dict__)
     hparam_dict['seed'] = seed
 
-    dictionary = Dictionary.load('../dataset/unimol_pretrain/dict.txt')
+    dictionary = Dictionary.load(cfg.pretrain_3d_args.dictionary_path)
     mask_idx = dictionary.add_symbol("[MASK]", is_special=True)
     
     if cfg.pretrain_3d_args.only_polar > 0:
@@ -90,7 +89,7 @@ def main():
 
 
     logger = TensorBoardLogger('tb_logs', name=cfg.pretrain_3d_args.dataset_name)
-    cfg.pretrain_3d_args.log_path = f'logs/pretrain_2d/{cfg.pretrain_3d_args.dataset_name}/version_{logger.version}'
+    cfg.pretrain_3d_args.log_path = f'logs/pretrain_3d/{cfg.pretrain_3d_args.dataset_name}/version_{logger.version}'
     os.makedirs(cfg.pretrain_3d_args.log_path, exist_ok=True)
     logging.basicConfig(filename=cfg.pretrain_3d_args.log_path+'/pretrain.log', level=logging.INFO)
 

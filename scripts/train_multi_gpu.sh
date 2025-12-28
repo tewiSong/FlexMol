@@ -1,8 +1,20 @@
 #!/bin/bash
 
-# Multi-GPU Training Scripts for Molecular Pretraining
+#SBATCH --job-name=flexmol_stage1
+#SBATCH --output=flexmol_stage1.%j.out
+#SBATCH --error=flexmol_stage1.%j.err
+#SBATCH --partition=batch
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=250G
+#SBATCH --gres=gpu:1
+#SBATCH --time=12:00:00
+#SBATCH --constraint=v100|a100
+
+
+# Multi-GPU Training Scripts for Molecular Pretraining (torchrun)
 # Usage: ./scripts/train_multi_gpu.sh [stage] [num_gpus] [gpu_ids]
-# Example: ./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
+# Example: sbatch ./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
 
 set -e
 
@@ -15,64 +27,66 @@ echo "Starting training with $NUM_GPUS GPUs (IDs: $GPU_IDS)"
 # Set GPU visibility
 export CUDA_VISIBLE_DEVICES=$GPU_IDS
 
-# Activate conda environment (multiple ways to handle different conda setups)
-if command -v conda &> /dev/null; then
-    source "$(conda info --base)/etc/profile.d/conda.sh"
-    conda activate plmymol
-elif [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
+# Ensure Python loads fresh sources (no stale bytecode)
+export PYTHONDONTWRITEBYTECODE=1
+# Clean potential stale __pycache__
+find mymol -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+
+# Initialize conda for non-interactive shell
+# Try common conda installation paths
+if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
     source "$HOME/miniconda3/etc/profile.d/conda.sh"
-    conda activate plmymol
 elif [ -f "$HOME/anaconda3/etc/profile.d/conda.sh" ]; then
     source "$HOME/anaconda3/etc/profile.d/conda.sh"
-    conda activate plmymol
+elif [ -f "/ibex/user/songt/miniconda3/etc/profile.d/conda.sh" ]; then
+    source "/ibex/user/songt/miniconda3/etc/profile.d/conda.sh"
+elif [ -f "/ibex/user/songt/anaconda3/etc/profile.d/conda.sh" ]; then
+    source "/ibex/user/songt/anaconda3/etc/profile.d/conda.sh"
+elif command -v conda &> /dev/null; then
+    eval "$(conda shell.bash hook)"
 else
-    echo "Warning: Could not find conda. Assuming environment is already activated."
+    echo "Error: Could not find conda initialization script"
+    exit 1
 fi
+
+conda activate /ibex/user/songt/conda_envs/flexmol
 
 case $STAGE in
     "stage1")
-        echo "Running Stage 1: Multi-modal pretraining (2D+3D)"
-        if [ "$NUM_GPUS" -gt 1 ]; then
-            python -m torch.distributed.launch \
-                --nproc_per_node=$NUM_GPUS \
-                --master_port=29500 \
-                mymol/pretrain_2d3d/pl_train.py
-        else
-            python mymol/pretrain_2d3d/pl_train.py
-        fi
+        echo "Running Stage 1: Multi-modal pretraining (2D+3D) via torchrun"
+        torchrun \
+            --standalone \
+            --nnodes=1 \
+            --nproc_per_node=$NUM_GPUS \
+            --master_port=29500 \
+            mymol/pretrain_2d3d/pl_train.py
         ;;
     "stage2a")
-        echo "Running Stage 2a: 2D-only pretraining"
-        if [ "$NUM_GPUS" -gt 1 ]; then
-            python -m torch.distributed.launch \
-                --nproc_per_node=$NUM_GPUS \
-                --master_port=29501 \
-                mymol/only2d/pl_train.py
-        else
-            python mymol/only2d/pl_train.py
-        fi
+        echo "Running Stage 2a: 2D-only pretraining via torchrun"
+        torchrun \
+            --standalone \
+            --nnodes=1 \
+            --nproc_per_node=$NUM_GPUS \
+            --master_port=29501 \
+            mymol/only2d/pl_train.py
         ;;
     "stage2b")
-        echo "Running Stage 2b: 3D-only pretraining"
-        if [ "$NUM_GPUS" -gt 1 ]; then
-            python -m torch.distributed.launch \
-                --nproc_per_node=$NUM_GPUS \
-                --master_port=29502 \
-                mymol/only3d/pl_train.py
-        else
-            python mymol/only3d/pl_train.py
-        fi
+        echo "Running Stage 2b: 3D-only pretraining via torchrun"
+        torchrun \
+            --standalone \
+            --nnodes=1 \
+            --nproc_per_node=$NUM_GPUS \
+            --master_port=29502 \
+            mymol/only3d/pl_train.py
         ;;
     "finetune")
-        echo "Running Finetuning"
-        if [ "$NUM_GPUS" -gt 1 ]; then
-            python -m torch.distributed.launch \
-                --nproc_per_node=$NUM_GPUS \
-                --master_port=29503 \
-                mymol/finetune/pl_finetune.py
-        else
-            python mymol/finetune/pl_finetune.py
-        fi
+        echo "Running Finetuning via torchrun"
+        torchrun \
+            --standalone \
+            --nnodes=1 \
+            --nproc_per_node=$NUM_GPUS \
+            --master_port=29503 \
+            mymol/finetune/pl_finetune.py
         ;;
     *)
         echo "Unknown stage: $STAGE"

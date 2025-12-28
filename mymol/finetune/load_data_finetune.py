@@ -11,7 +11,6 @@ import numpy as np
 from mymol.data.pytorch_datasets import (
     Dictionary,
     NestedDictionaryDataset,
-    LMDBDataset,
     AppendTokenDataset,
     PrependTokenDataset,
     RightPadDataset,
@@ -20,6 +19,7 @@ from mymol.data.pytorch_datasets import (
     RawArrayDataset,
     FromNumpyDataset,
 )
+from mymol.data.lmdb_dataset import LMDBDataset
 
 # Add missing classes that are needed
 class SortDataset:
@@ -52,6 +52,8 @@ from mymol.data import (
 )
 from mymol.data.tta_dataset import TTADataset
 from mymol.data import *
+from mymol.data.pytorch_datasets import PrependCoordDataset, AppendCoordDataset
+from mymol.data import PadEdgeInputDataset, PadSTPDataset
 
 
 from torch.utils.data import Dataset, DataLoader
@@ -60,7 +62,6 @@ from tqdm import tqdm
 # from torch.utils.data.dataloader import default_collate
 import torch
 from typing import List, NamedTuple
-from mymol.run_pcqm import Cfg
 from mymol.data import PickleDataset
 
 
@@ -88,6 +89,16 @@ def collate_tokens_2d(
         copy_tensor(v, res[i][size - len(v):, size - len(v):] if left_pad else res[i][:len(v), :len(v)])
     return res
     
+def pad_3d_unsqueeze(x, padlen1, padlen2, padlen3):
+    """Pad 3D edge features [N, N, D, C] to [1, padlen1, padlen2, padlen3, C]."""
+    x = x + 1  # align with pretrain preprocessing that shifts bins by +1
+    xlen1, xlen2, xlen3, xlen4 = x.size()
+    if xlen1 < padlen1 or xlen2 < padlen2 or xlen3 < padlen3:
+        new_x = x.new_zeros([padlen1, padlen2, padlen3, xlen4], dtype=x.dtype)
+        new_x[:xlen1, :xlen2, :xlen3, :] = x
+        x = new_x
+    return x.unsqueeze(0)
+    
 def collate_fn(batch, dict, device='cuda'):
     # if split =='train':
     #     atoms = [d['atoms'] for d in batch]
@@ -96,14 +107,38 @@ def collate_fn(batch, dict, device='cuda'):
 
     # else:
             
+    # Core required inputs
     src_tokens = [d['net_input.src_tokens'] for d in batch]
     src_tokens = pad_sequence(src_tokens, batch_first=True, padding_value=dict.pad())
+
     src_coord = [d['net_input.src_coord'] for d in batch]
     src_coord = pad_sequence(src_coord, batch_first=True, padding_value=0)
+
     src_distance = [d['net_input.src_distance'] for d in batch]
     src_distance = collate_tokens_2d(src_distance, pad_idx=0)
+
     src_edge_type = [d['net_input.src_edge_type'] for d in batch]
     src_edge_type = collate_tokens_2d(src_edge_type, pad_idx=0)
+
+    # Optional 2D graph inputs (if present in dataset)
+    has_edge_input = 'net_input.src_edge_input' in batch[0]
+    has_spatial_pos = 'net_input.src_spatial_pos' in batch[0]
+    if has_edge_input:
+        # Pad to common shape [B, N, N, D, C] by stacking per-sample tensors
+        max_num_atoms = max(item['net_input.src_edge_input'].shape[0] for item in batch)
+        max_dist = max(d['net_input.src_edge_input'].size(-2) for d in batch)
+        src_edge_input = torch.cat([
+            pad_3d_unsqueeze(d['net_input.src_edge_input'], max_num_atoms, max_num_atoms, max_dist)
+            for d in batch
+        ])
+    else:
+        src_edge_input = None
+
+    if has_spatial_pos:
+        src_spatial_pos = [d['net_input.src_spatial_pos'] for d in batch]
+        src_spatial_pos = collate_tokens_2d(src_spatial_pos, pad_idx=0)
+    else:
+        src_spatial_pos = None
 
     
     finetune_target = [d['target.finetune_target'] for d in batch]
@@ -112,14 +147,33 @@ def collate_fn(batch, dict, device='cuda'):
 
     smi_name = [d['smi_name'] for d in batch]
 
-    net_input, target = {
-            "src_tokens": src_tokens.to(device),
-            "src_coord": src_coord.to(device),
-            "src_distance": src_distance.to(device),
-            "src_edge_type": src_edge_type.to(device),
-        }, {
-            "finetune_target": finetune_target.to(device),
-        }
+    # Node-level features (required by model's AtomFeature)
+    # 1) Atom types: derive from tokens to ensure length alignment with BOS/EOS
+    src_node_feat = src_tokens.clone()
+    # 2) In-degree: prefer dataset-provided; else derive from spatial_pos if available; else zeros
+    if 'net_input.src_in_degree' in batch[0]:
+        src_in_degree = [d['net_input.src_in_degree'] for d in batch]
+        src_in_degree = pad_sequence(src_in_degree, batch_first=True, padding_value=dict.pad())
+    elif src_spatial_pos is not None:
+        # spatial_pos is [B, L, L] with zeros on pads/BOS/EOS self-diagonal remains 0
+        src_in_degree = (src_spatial_pos > 0).sum(dim=-1).long()
+    else:
+        src_in_degree = torch.zeros_like(src_tokens)
+
+    net_input = {
+        "src_tokens": src_tokens.to(device),
+        "src_coord": src_coord.to(device),
+        "src_distance": src_distance.to(device),
+        "src_edge_type": src_edge_type.to(device),
+        "src_node_feat": src_node_feat.to(device),
+        "src_in_degree": src_in_degree.to(device),
+    }
+    if src_edge_input is not None:
+        net_input["src_edge_input"] = src_edge_input.to(device)
+    if src_spatial_pos is not None:
+        net_input["src_spatial_pos"] = src_spatial_pos.to(device)
+
+    target = {"finetune_target": finetune_target.to(device)}
 
     dataset = {"net_input": net_input, "target": target, "smi_name": smi_name,}
         
@@ -181,25 +235,56 @@ def load_dataset(dictionary, task, split, args):
     )
     coord_dataset = KeyDataset(dataset, "coordinates")
 
-    def PrependAndAppend(dataset, pre_token, app_token):
+    def PrependAndAppendTokens(dataset, pre_token, app_token):
         dataset = PrependTokenDataset(dataset, pre_token)
         return AppendTokenDataset(dataset, app_token)
 
-    src_dataset = PrependAndAppend(
-        src_dataset, dictionary.bos(), dictionary.eos()
-    )
+    # For tokens, prepend/append special tokens
+    src_dataset = PrependAndAppendTokens(src_dataset, dictionary.bos(), dictionary.eos())
 
-    edge_type = EdgeTypeDataset(src_dataset, len(dictionary)) 
+    edge_type = EdgeTypeDataset(src_dataset, len(dictionary))
+    # For coordinates, prepend/append a row [0.0, 0.0, 0.0]
     coord_dataset = FromNumpyDataset(coord_dataset)
-    coord_dataset = PrependAndAppend(coord_dataset, 0.0, 0.0)
+    coord_dataset = PrependCoordDataset(coord_dataset)
+    coord_dataset = AppendCoordDataset(coord_dataset)
     distance_dataset = DistanceDataset(coord_dataset)
 
-    net_input, target = {
+    # 2D graph inputs if present in LMDB 
+    def _has_field(ds, key):
+        try:
+            _ = ds[0][key]
+            return True
+        except Exception:
+            return False
+    edge_input_dataset = None
+    spatial_pos_dataset = None
+    node_feat_dataset = None
+    in_degree_dataset = None
+    if _has_field(dataset, "edge_input") and _has_field(dataset, "spatial_pos"):
+        edge_input_dataset = PadEdgeInputDataset(KeyDataset(dataset, "edge_input"))
+        spatial_pos_dataset = PadSTPDataset(KeyDataset(dataset, "spatial_pos"))
+    if _has_field(dataset, "x"):
+        node_feat_dataset = KeyDataset(dataset, "x")
+    if _has_field(dataset, "in_degree"):
+        in_degree_dataset = KeyDataset(dataset, "in_degree")
+
+    net_input = {
         "src_tokens": src_dataset,
         "src_coord": coord_dataset,
         "src_distance": distance_dataset,
         "src_edge_type": edge_type,
-    }, {
+    }
+    # Attach 2D graph features when available
+    if edge_input_dataset is not None and spatial_pos_dataset is not None:
+        net_input["src_edge_input"] = edge_input_dataset
+        net_input["src_spatial_pos"] = spatial_pos_dataset
+    # Attach node features if available (collate will ensure alignment with tokens)
+    if node_feat_dataset is not None:
+        net_input["src_node_feat"] = node_feat_dataset
+    if in_degree_dataset is not None:
+        net_input["src_in_degree"] = in_degree_dataset
+
+    target = {
         "finetune_target": RawLabelDataset(tgt_dataset),
     }
 
@@ -207,25 +292,3 @@ def load_dataset(dictionary, task, split, args):
     dataset = NestedDictionaryDataset(dataset)
     return dataset
         
-
-
-if __name__ == "__main__":
-    cfg = Cfg("run.yml")
-    dictionary = Dictionary.load(cfg.finetune_args.dictionary_path)
-    cfg.finetune_args.seed = 1
-    if cfg.finetune_args.only_polar > 0:
-        cfg.finetune_args.remove_polar_hydrogen = True
-    elif cfg.finetune_args.only_polar < 0:
-        cfg.finetune_args.remove_polar_hydrogen = False
-    else:
-        cfg.finetune_args.remove_hydrogen = True
-        cfg.finetune_args.remove_polar_hydrogen = True
-
-    split = 'train'
-    
-    lmdb_data = load_dataset(dictionary, 'bbbp', split=split, args=cfg.finetune_args)
-    
-    device = torch.device('cuda')
-    dataloader = DataLoader(lmdb_data, batch_size=32, shuffle=True, num_workers=0, collate_fn=lambda batch: collate_fn(batch, dictionary, device))
-    for batch in tqdm(dataloader, desc=f"Training Epoch {0}/{5}", unit="batch"):
-        print(batch)
