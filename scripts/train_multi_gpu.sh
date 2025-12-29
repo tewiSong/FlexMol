@@ -4,11 +4,10 @@
 #SBATCH --output=flexmol_stage1.%j.out
 #SBATCH --error=flexmol_stage1.%j.err
 #SBATCH --partition=batch
-#SBATCH --nodes=1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=250G
+#SBATCH -N 1
+#SBATCH --time=2:00:00
 #SBATCH --gres=gpu:1
-#SBATCH --time=12:00:00
+#SBATCH --mem=250G
 #SBATCH --constraint=v100|a100
 
 

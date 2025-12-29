@@ -91,11 +91,19 @@ class TransformerEncoderWithPair(nn.Module):
 
         bsz = emb.size(0)
         
+        # Enforce a strict batch-first contract here: [B, L, H]
+        if emb.dim() != 3:
+            raise ValueError(f"Encoder expects [B,L,H], got {emb.shape}")
         x = self.emb_layer_norm(emb)
         x = F.dropout(x, p=self.emb_dropout, training=self.training)
 
         # Enforce strict shape contract instead of silent narrowing
         if padding_mask is not None:
+            # Batch must match
+            assert x.size(0) == padding_mask.size(0), (
+                f"Encoder: batch mismatch, x B={x.size(0)} vs padding_mask B={padding_mask.size(0)}"
+            )
+            # Sequence must match
             assert x.size(1) == padding_mask.size(1), (
                 f"Encoder: sequence length mismatch, x L={x.size(1)} vs padding_mask L={padding_mask.size(1)}"
             )

@@ -357,7 +357,8 @@ def main():
             devices="auto",  # Auto-detect available devices
             num_nodes=1,
             gradient_clip_val=1.0,
-            precision="16-mixed"  # Mixed precision for faster training
+            precision="16-mixed",  # Mixed precision for faster training
+            num_sanity_val_steps=0,
         )
     else:
         if cfg.finetune_args.save_metric == 'loss':
@@ -386,7 +387,8 @@ def main():
             devices="auto",  # Auto-detect available devices
             num_nodes=1,
             gradient_clip_val=1.0,
-            precision="16-mixed"  # Mixed precision for faster training
+            precision="16-mixed",  # Mixed precision for faster training
+            num_sanity_val_steps=0,
         )
     
     

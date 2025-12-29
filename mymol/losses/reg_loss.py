@@ -61,10 +61,22 @@ class FinetuneMSELoss(nn.Module):
         return loss, sample_size, logging_output
 
     def compute_loss(self, net_output, sample, reduce=True):
-        predicts = net_output.view(-1, self.args.num_classes).float()
-        targets = (
-            sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
-        )
+        # Enforce strict regression contract: predictions must be [B, num_classes]
+        predicts = net_output
+        if predicts.dim() != 2:
+            raise ValueError(
+                f"FinetuneSmoothMAELoss expects preds [B,num_classes], got {predicts.shape}"
+            )
+        if predicts.size(-1) != self.args.num_classes:
+            raise ValueError(
+                f"Pred classes mismatch: got {predicts.size(-1)}, expected {self.args.num_classes}"
+            )
+        predicts = predicts.float()
+        targets = sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
+        if predicts.size(0) != targets.size(0):
+            raise ValueError(
+                f"Batch mismatch between preds and targets: preds {predicts.size()} vs targets {targets.size()}"
+            )
         if self.mean and self.std:
             targets_mean = torch.tensor(self.mean, device=targets.device)
             targets_std = torch.tensor(self.std, device=targets.device)
@@ -127,10 +139,21 @@ class FinetuneMAELoss(FinetuneMSELoss):
         self.args = args
 
     def compute_loss(self, net_output, sample, reduce=True):
-        predicts = net_output.view(-1, self.args.num_classes).float()
-        targets = (
-            sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
-        )
+        predicts = net_output
+        if predicts.dim() != 2:
+            raise ValueError(
+                f"FinetuneMAELoss expects preds [B,num_classes], got {predicts.shape}"
+            )
+        if predicts.size(-1) != self.args.num_classes:
+            raise ValueError(
+                f"Pred classes mismatch: got {predicts.size(-1)}, expected {self.args.num_classes}"
+            )
+        predicts = predicts.float()
+        targets = sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
+        if predicts.size(0) != targets.size(0):
+            raise ValueError(
+                f"Batch mismatch between preds and targets: preds {predicts.size()} vs targets {targets.size()}"
+            )
         if self.mean and self.std:
             targets_mean = torch.tensor(self.mean, device=targets.device)
             targets_std = torch.tensor(self.std, device=targets.device)
@@ -152,10 +175,21 @@ class FinetuneSmoothMAELoss(FinetuneMSELoss):
         self.args = args
 
     def compute_loss(self, net_output, sample, reduce=True):
-        predicts = net_output.view(-1, self.args.num_classes).float()
-        targets = (
-            sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
-        )
+        predicts = net_output
+        if predicts.dim() != 2:
+            raise ValueError(
+                f"FinetuneMSELoss expects preds [B,num_classes], got {predicts.shape}"
+            )
+        if predicts.size(-1) != self.args.num_classes:
+            raise ValueError(
+                f"Pred classes mismatch: got {predicts.size(-1)}, expected {self.args.num_classes}"
+            )
+        predicts = predicts.float()
+        targets = sample["target"]["finetune_target"].view(-1, self.args.num_classes).float()
+        if predicts.size(0) != targets.size(0):
+            raise ValueError(
+                f"Batch mismatch between preds and targets: preds {predicts.size()} vs targets {targets.size()}"
+            )
         if self.mean and self.std:
             targets_mean = torch.tensor(self.mean, device=targets.device)
             targets_std = torch.tensor(self.std, device=targets.device)

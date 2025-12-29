@@ -29,17 +29,12 @@ class SelfMultiheadAttention(nn.Module):
         bias=True,
         scaling_factor=1,
     ):
-        super().__init__()
-        self.embed_dim = embed_dim
-        self.num_heads = num_heads
-        self.head_dim = embed_dim // num_heads
-        self.scaling = (self.head_dim * scaling_factor) ** -0.5
-
-        self.q_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.k_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.v_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.out_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.dropout = nn.Dropout(dropout)
+        # Deprecated seq-first attention (do not use in training path).
+        # Keep a hard error to surface accidental usage immediately.
+        raise RuntimeError(
+            "Deprecated seq-first SelfMultiheadAttention in unimol_pytorch_native.py. "
+            "Use batch-first modules under mymol/models/*."
+        )
 
     def forward(
         self,
@@ -101,17 +96,11 @@ class CrossMultiheadAttention(nn.Module):
         bias=True,
         scaling_factor=1,
     ):
-        super().__init__()
-        self.embed_dim = embed_dim
-        self.num_heads = num_heads
-        self.head_dim = embed_dim // num_heads
-        self.scaling = (self.head_dim * scaling_factor) ** -0.5
-
-        self.q_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.k_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.v_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.out_proj = nn.Linear(embed_dim, embed_dim, bias=bias)
-        self.dropout = nn.Dropout(dropout)
+        # Deprecated seq-first cross attention (do not use).
+        raise RuntimeError(
+            "Deprecated seq-first CrossMultiheadAttention in unimol_pytorch_native.py. "
+            "Use batch-first modules under mymol/models/*."
+        )
 
     def forward(
         self,
@@ -164,26 +153,11 @@ class TransformerEncoderLayer(nn.Module):
         activation_fn: str = "gelu",
         post_ln = False,
     ) -> None:
-        super().__init__()
-        
-        self.embed_dim = embed_dim
-        self.attention_heads = attention_heads
-        self.attention_dropout = attention_dropout
-        self.activation_dropout = activation_dropout
-        self.activation_fn = self._get_activation_fn(activation_fn)
-        self.post_ln = post_ln
-        
-        self.self_attn = SelfMultiheadAttention(
-            embed_dim=embed_dim,
-            num_heads=attention_heads,
-            dropout=attention_dropout,
+        # Deprecated seq-first encoder layer.
+        raise RuntimeError(
+            "Deprecated seq-first TransformerEncoderLayer in unimol_pytorch_native.py. "
+            "Use mymol/models/transformer_encoder_layer.py (batch-first)."
         )
-        
-        self.self_attn_layer_norm = nn.LayerNorm(embed_dim)
-        self.fc1 = nn.Linear(embed_dim, ffn_embed_dim)
-        self.fc2 = nn.Linear(ffn_embed_dim, embed_dim)
-        self.final_layer_norm = nn.LayerNorm(embed_dim)
-        self.dropout = nn.Dropout(dropout)
 
     def _get_activation_fn(self, activation):
         if activation == "relu":
@@ -245,33 +219,11 @@ class TransformerDecoderLayer(nn.Module):
         activation_fn: str = "gelu",
         post_ln = False,
     ) -> None:
-        super().__init__()
-        
-        self.embed_dim = embed_dim
-        self.attention_heads = attention_heads
-        self.attention_dropout = attention_dropout
-        self.activation_dropout = activation_dropout
-        self.activation_fn = self._get_activation_fn(activation_fn)
-        self.post_ln = post_ln
-        
-        self.self_attn = SelfMultiheadAttention(
-            embed_dim=embed_dim,
-            num_heads=attention_heads,
-            dropout=attention_dropout,
+        # Deprecated seq-first decoder layer.
+        raise RuntimeError(
+            "Deprecated seq-first TransformerDecoderLayer in unimol_pytorch_native.py. "
+            "Use mymol/models/transformer_decoder_layer.py (batch-first)."
         )
-        
-        self.cross_attn = CrossMultiheadAttention(
-            embed_dim=embed_dim,
-            num_heads=attention_heads,
-            dropout=attention_dropout,
-        )
-        
-        self.self_attn_layer_norm = nn.LayerNorm(embed_dim)
-        self.cross_attn_layer_norm = nn.LayerNorm(embed_dim)
-        self.fc1 = nn.Linear(embed_dim, ffn_embed_dim)
-        self.fc2 = nn.Linear(ffn_embed_dim, embed_dim)
-        self.final_layer_norm = nn.LayerNorm(embed_dim)
-        self.dropout = nn.Dropout(dropout)
 
     def _get_activation_fn(self, activation):
         if activation == "relu":
@@ -350,33 +302,11 @@ class TransformerEncoderWithPair(nn.Module):
         no_final_head_layer_norm: bool = False,
         shared_attention_layer = None
     ) -> None:
-        super().__init__()
-        
-        self.emb_dropout = emb_dropout
-        self.max_seq_len = max_seq_len
-        self.embed_dim = embed_dim
-        self.attention_heads = attention_heads
-        self.emb_layer_norm = nn.LayerNorm(embed_dim)
-        
-        if shared_attention_layer is None:
-            self.layers = nn.ModuleList([
-                TransformerEncoderLayer(
-                    embed_dim=embed_dim,
-                    ffn_embed_dim=ffn_embed_dim,
-                    attention_heads=attention_heads,
-                    dropout=dropout,
-                    attention_dropout=attention_dropout,
-                    activation_dropout=activation_dropout,
-                    activation_fn=activation_fn,
-                    post_ln=post_ln,
-                ) for _ in range(encoder_layers)
-            ])
-        else:
-            self.layers = nn.ModuleList([shared_attention_layer for _ in range(encoder_layers)])
-            
-        self.final_head_layer_norm = None
-        if not no_final_head_layer_norm:
-            self.final_head_layer_norm = nn.LayerNorm(attention_heads)
+        # Deprecated internal encoder (seq-first lineage). Do not use.
+        raise RuntimeError(
+            "Deprecated internal TransformerEncoderWithPair in unimol_pytorch_native.py. "
+            "Use mymol/models/transformer_encoder_with_pair.py (batch-first)."
+        )
 
     def forward(
         self,
@@ -468,33 +398,11 @@ class TransformerDecoderWithPair(nn.Module):
         no_final_head_layer_norm: bool = False,
         shared_attention_layer = None
     ) -> None:
-        super().__init__()
-        
-        self.emb_dropout = emb_dropout
-        self.max_seq_len = max_seq_len
-        self.embed_dim = embed_dim
-        self.attention_heads = attention_heads
-        self.emb_layer_norm = nn.LayerNorm(embed_dim)
-        
-        if shared_attention_layer is None:
-            self.layers = nn.ModuleList([
-                TransformerDecoderLayer(
-                    embed_dim=embed_dim,
-                    ffn_embed_dim=ffn_embed_dim,
-                    attention_heads=attention_heads,
-                    dropout=dropout,
-                    attention_dropout=attention_dropout,
-                    activation_dropout=activation_dropout,
-                    activation_fn=activation_fn,
-                    post_ln=post_ln,
-                ) for _ in range(decoder_layers)
-            ])
-        else:
-            self.layers = nn.ModuleList([shared_attention_layer for _ in range(decoder_layers)])
-            
-        self.final_head_layer_norm = None
-        if not no_final_head_layer_norm:
-            self.final_head_layer_norm = nn.LayerNorm(attention_heads)
+        # Deprecated internal decoder (seq-first lineage). Do not use.
+        raise RuntimeError(
+            "Deprecated internal TransformerDecoderWithPair in unimol_pytorch_native.py. "
+            "Use mymol/models/transformer_decoder_with_pair.py (batch-first)."
+        )
 
     def forward(
         self,
@@ -1104,17 +1012,35 @@ class UniMolModel(nn.Module):
                 "encoder_out": encmm_x,
                 "encoder_padding_mask": padding_mask,
             }
-            if not features_only:
-                if (
-                    classification_head_name is not None
-                    and hasattr(self, 'classification_heads')
-                    and classification_head_name in self.classification_heads
-                ):
-                    result[classification_head_name] = self.classification_heads[classification_head_name](encmm_x)
-                else:
-                    result["logits"] = self.lm_head(encmm_x, encoder_masked_tokens)
-                    result["dist_logits"] = self.dist_head(encmm_attn_heads)
-                    result["stp_logits"] = self.stp_head(encmm_attn_heads)
+        if not features_only:
+            # Strict contract: encmm_x must be [B, L, H].
+            if encmm_x.dim() != 3:
+                raise ValueError(f"encoder_mm output must be 3D [B,L,H], got {encmm_x.shape}")
+            B = src_tokens.size(0)
+            L = src_tokens.size(1)
+            if encmm_x.size(0) != B:
+                raise ValueError(
+                    f"encoder_mm batch mismatch: expected B={B}, got {encmm_x.shape}"
+                )
+            if encmm_x.size(1) != L:
+                raise ValueError(
+                    f"encoder_mm seq_len mismatch: expected L={L}, got {encmm_x.shape}"
+                )
+            if (
+                classification_head_name is not None
+                and hasattr(self, 'classification_heads')
+                and classification_head_name in self.classification_heads
+            ):
+                head_out = self.classification_heads[classification_head_name](encmm_x, expected_batch=src_tokens.size(0))
+                if head_out.dim() != 2 or head_out.size(0) != src_tokens.size(0):
+                    raise ValueError(
+                        f"Classification head output shape {tuple(head_out.shape)} mismatches batch {src_tokens.size(0)}"
+                    )
+                result[classification_head_name] = head_out
+            else:
+                raise ValueError(
+                    f"Finetune mode requires a registered classification head for '{classification_head_name}'."
+                )
             return result
 
         def get_dist_features(dist, et):
@@ -1169,12 +1095,30 @@ class UniMolModel(nn.Module):
         }
         
         if not features_only:
+            # Strict contract: encmm_x must be [B, L, H].
+            if encmm_x.dim() != 3:
+                raise ValueError(f"encoder_mm output must be 3D [B,L,H], got {encmm_x.shape}")
+            B = src_tokens.size(0)
+            L = src_tokens.size(1)
+            if encmm_x.size(0) != B:
+                raise ValueError(
+                    f"encoder_mm batch mismatch: expected B={B}, got {encmm_x.shape}"
+                )
+            if encmm_x.size(1) != L:
+                raise ValueError(
+                    f"encoder_mm seq_len mismatch: expected L={L}, got {encmm_x.shape}"
+                )
             if classification_head_name is not None and hasattr(self, 'classification_heads') and classification_head_name in self.classification_heads:
-                result[classification_head_name] = self.classification_heads[classification_head_name](encmm_x)
+                head_out = self.classification_heads[classification_head_name](encmm_x, expected_batch=src_tokens.size(0))
+                if head_out.dim() != 2 or head_out.size(0) != src_tokens.size(0):
+                    raise ValueError(
+                        f"Classification head output shape {tuple(head_out.shape)} mismatches batch {src_tokens.size(0)}"
+                    )
+                result[classification_head_name] = head_out
             else:
-                result["logits"] = self.lm_head(encmm_x, encoder_masked_tokens)
-                result["dist_logits"] = self.dist_head(encmm_attn_heads)
-                result["stp_logits"] = self.stp_head(encmm_attn_heads)
+                raise ValueError(
+                    f"Finetune mode requires a registered classification head for '{classification_head_name}'."
+                )
         
         return result
 
@@ -1272,19 +1216,19 @@ class MaskLMHead(nn.Module):
             raise RuntimeError(f"Unknown activation function: {activation}")
 
     def forward(self, features, masked_tokens=None, **kwargs):
-        # features is [seq_len, batch_size, embed_dim]
-        # masked_tokens is [batch_size, seq_len] (boolean mask)
-        # Convert features to [batch_size, seq_len, embed_dim] for indexing
-        if features.dim() == 3 and features.size(0) != masked_tokens.size(0) if masked_tokens is not None else True:
-            # If first dimension is seq_len, transpose to [batch_size, seq_len, embed_dim]
-            features = features.transpose(0, 1)  # [seq_len, batch_size, embed_dim] -> [batch_size, seq_len, embed_dim]
-        
-        # Only project the masked tokens while training,
-        # saves both memory and computation
+        # 统一采用 batch-first 约定：[B, L, H]
+        if features.dim() != 3:
+            raise ValueError(f"MaskLMHead expects 3D tensor, got {features.shape}")
+        # 若误传为 [L, B, H]，在此做一次性规范化
+        if features.size(0) > features.size(1):  # likely [L, B, H]
+            features = features.transpose(0, 1)
+
+        # 仅在提供 masked_tokens 时，挑出被 mask 的位置，节省计算
         if masked_tokens is not None:
-            # features is now [batch_size, seq_len, embed_dim]
-            # masked_tokens is [batch_size, seq_len]
-            # Use masked_tokens to select only masked positions
+            if masked_tokens.dim() != 2 or masked_tokens.size(0) != features.size(0):
+                raise ValueError(
+                    f"masked_tokens shape {masked_tokens.shape} mismatches features {features.shape}"
+                )
             features = features[masked_tokens]
 
         x = self.dense(features)
@@ -1325,18 +1269,22 @@ class ClassificationHead(nn.Module):
             raise RuntimeError(f"Unknown activation function: {activation}")
 
     def forward(self, features, **kwargs):
-        # 标准输入应为 [B, L, H]，取第一个 token 作为 CLS
-        # 兼容误用的 [L, B, H]（由上游少数模块采用 seq-first 布局引入），
-        # 在此统一到 batch-first，避免下游维度错配。
         if features.dim() != 3:
-            raise ValueError(f"ClassificationHead expects 3D tensor, got {features.shape}")
-        B_first_shape = features[:, 0, :]
-        # 如果维度是 [L,B,H]，则应当从第 0 维取 CLS，再交换到 [B,H]
-        seq_first = features.size(0) > features.size(1)
-        if seq_first:
-            x = features[0, :, :]
-        else:
-            x = B_first_shape
+            raise ValueError(f"ClassificationHead expects [B,L,H], got {features.shape}")
+        # Enforce batch-first contract based on true batch size from caller
+        expected_batch = kwargs.get("expected_batch", None)
+        if expected_batch is not None:
+            if features.size(0) == expected_batch:
+                pass  # already [B,L,H]
+            elif features.size(1) == expected_batch:
+                # input is [L,B,H] -> transpose to [B,L,H]
+                features = features.transpose(0, 1)
+            else:
+                raise ValueError(
+                    f"ClassificationHead got features {features.shape} not matching expected batch {expected_batch}"
+                )
+        # Pool on the first token (CLS)
+        x = features[:, 0, :]
         x = self.dropout(x)
         x = self.dense(x)
         x = self.activation_fn(x)

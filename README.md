@@ -28,7 +28,7 @@ Install the following dependencies:
 ```bash
 # Core dependencies
 # Note: For V100 GPUs (compute capability 7.0), use PyTorch 2.2.x or earlier
-# For newer GPUs (A100, H100, etc.), you can use PyTorch 2.7.1
+# For newer GPUs (A100, H100, etc.), you can use PyTorch 2.2.0 or later
 pip install torch==2.2.0 torchvision==0.17.0 torchaudio==2.2.0 --index-url https://download.pytorch.org/whl/cu121
 pip install torch-geometric
 pip install pytorch-lightning
@@ -111,19 +111,13 @@ unimol_3d_path: "/path/to/your/unimol_3d_1m"
 ```bash
 # Preprocess PCQM4Mv2 dataset
 python process_pcqm.py
+# Prepricess 2d/3d only dataset
+python process_only_modal.py --modes both
+# or
+python process_only_modal.py --modes only3d --scale 500k    
+
 ```
 
-### Step 4: Test Setup
-
-Validate your installation and configuration:
-
-```bash
-# Test all training stages
-./scripts/test_training.sh all
-
-# Test specific stage
-./scripts/test_training.sh stage1
-```
 
 ## Molecular Pretraining
 
@@ -133,12 +127,6 @@ The pretraining consists of two stages:
 
 Train the model using both 2D and 3D molecular features:
 
-#### Single GPU Training
-```bash
-CUDA_VISIBLE_DEVICES=0 python mymol/run_pcqm/pl_train.py
-```
-
-#### Multi-GPU Training (Distributed Data Parallel)
 ```bash
 
 ./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
@@ -149,25 +137,10 @@ CUDA_VISIBLE_DEVICES=0 python mymol/run_pcqm/pl_train.py
 
 Continue pretraining with 2D molecular features only:
 
-#### Single GPU Training
 ```bash
-CUDA_VISIBLE_DEVICES=0 python mymol/only2d/pl_train.py
-```
-
-#### Multi-GPU Training
-```bash
-# 2 GPUs
-CUDA_VISIBLE_DEVICES=0,1 python mymol/only2d/pl_train.py
-
-# 4 GPUs
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/only2d/pl_train.py
-
-# Using the provided script (recommended)
 ./scripts/train_multi_gpu.sh stage2a 4 0,1,2,3
-
-# All available GPUs (auto-detect)
-python mymol/only2d/pl_train.py
 ```
+
 
 ### Stage 2b: 3D-only Pretraining
 
@@ -190,11 +163,7 @@ The training automatically configures the following:
 Fine-tune the pretrained model for downstream molecular property prediction tasks:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0,1,2,3 python mymol/finetune/pl_finetune.py
-
-# Using the provided script (recommended)
 sbatch ./scripts/train_multi_gpu.sh finetune 1 0
-
 ```
 
 ## Molecular Conformation Generation
@@ -245,35 +214,6 @@ python mymol/utils/conf_gen_cal_metrics.py \
     --reference-file $reference_file
 ```
 
-## Usage Examples
-
-
-```bash
-./scripts/train_multi_gpu.sh stage1 4 0,1,2,3
-./scripts/train_multi_gpu.sh stage2a 4 0,1,2,3
-./scripts/train_multi_gpu.sh stage2b 4 0,1,2,3
-```
-
-
-```bash
-
-sbatch ./scripts/train_multi_gpu.sh finetune 1 0
-```
-
-### Example 3: Conformation Generation Workflow
-
-```bash
-# Generate conformations
-python mymol/generation/pl_gen.py
-
-# Evaluate results
-python mymol/utils/conf_gen_cal_metrics.py \
-    --mode cal_metrics \
-    --threshold 0.5 \
-    --nthreads 20 \
-    --predict-file results.pkl \
-    --reference-file reference.pkl
-```
 
 ## Configuration
 
@@ -286,13 +226,13 @@ The training behavior can be customized through configuration files located in t
 
 ## Performance Notes
 
-- **Memory Requirements**: 
+- Memory Requirements: 
   - Single GPU: ~16GB VRAM recommended
   - Multi-GPU: 8GB+ VRAM per GPU
-- **Training Time**: 
-  - Stage 1: ~2-3 days on 4x RTX 3090
-  - Stage 2: ~1-2 days per modality on 4x RTX 3090
-- **Recommended Setup**: 
+- Training Time: 
+  - Stage 1: ~1 days on 4x V100
+  - Stage 2: ~6-8 hs per modality on 1x V100
+- Recommended Setup: 
   - Use mixed precision (FP16) to reduce memory usage
   - Enable gradient checkpointing for larger models
 
@@ -300,63 +240,52 @@ The training behavior can be customized through configuration files located in t
 
 ### Common Issues
 
-1. **CUDA Out of Memory**: Reduce batch size or enable gradient checkpointing
-2. **DDP Issues**: Ensure all GPUs are visible and properly configured
-3. **Data Loading**: Verify dataset paths and preprocessing completion
+1. CUDA Out of Memory: Reduce batch size or enable gradient checkpointing
+2. DDP Issues: Ensure all GPUs are visible and properly configured
+3. Data Loading: Verify dataset paths and preprocessing completion
+4. Alternative Multi-GPU Launch Method
 
-### Multi-GPU Training Details
+    For more control over distributed training, you can use PyTorch's distributed launcher:
 
-The project uses PyTorch Lightning with Distributed Data Parallel (DDP) for multi-GPU training. The implementation includes:
+    ```bash
+    # Set environment variables
+    export PYTHONPATH="${PYTHONPATH}:$(pwd)"
+    export MASTER_ADDR="localhost"
+    export MASTER_PORT="29500"
 
-- **Automatic GPU Detection**: Uses `devices="auto"` to detect available GPUs
-- **DDP Strategy**: Uses `ddp_find_unused_parameters_true` for handling unused parameters
-- **Mixed Precision**: Automatically enables FP16 for GPU training
-- **Gradient Clipping**: L2 norm clipping with max value 1.0
+    # Launch with torch.distributed
+    python -m torch.distributed.launch \
+        --nproc_per_node=4 \
+        --master_port=29500 \
+        mymol/run_pcqm/pl_train.py
+    ```
 
-#### Alternative Multi-GPU Launch Method
+5. Troubleshooting Multi-GPU Issues
+  - NCCL Backend Issues: Set environment variables:
+    ```bash
+    export NCCL_DEBUG=INFO
+    export NCCL_SOCKET_IFNAME=eth0  # Replace with your network interface
+    ```
 
-For more control over distributed training, you can use PyTorch's distributed launcher:
+  - Port Conflicts: Change the master port:
+    ```bash
+    export MASTER_PORT="29501"  # Use a different port
+    ```
 
-```bash
-# Set environment variables
-export PYTHONPATH="${PYTHONPATH}:$(pwd)"
-export MASTER_ADDR="localhost"
-export MASTER_PORT="29500"
-
-# Launch with torch.distributed
-python -m torch.distributed.launch \
-    --nproc_per_node=4 \
-    --master_port=29500 \
-    mymol/run_pcqm/pl_train.py
-```
-
-#### Troubleshooting Multi-GPU Issues
-
-1. **NCCL Backend Issues**: Set environment variables:
-   ```bash
-   export NCCL_DEBUG=INFO
-   export NCCL_SOCKET_IFNAME=eth0  # Replace with your network interface
-   ```
-
-2. **Port Conflicts**: Change the master port:
-   ```bash
-   export MASTER_PORT="29501"  # Use a different port
-   ```
-
-3. **Memory Issues**: Reduce batch size or enable gradient checkpointing in config files
-
-4. **Network Issues**: Ensure all GPUs are on the same node and accessible
 
 ## Citation
 
 If you use this work, please cite:
 
 ```bibtex
-@article{your_paper,
-    title={Molecular Multi-Modal Pretraining with UniMol},
-    author={Your Name},
-    journal={Your Journal},
-    year={2024}
+@inproceedings{song2025flexmol,
+author = {Song, Tengwei and Wu, Min and Fang, Yuan},
+title = {Unified Molecule Pre-training with Flexible 2D and 3D Modalities: Single and Paired Modality Integration},
+year = {2025},
+booktitle = {Proceedings of the 34th ACM International Conference on Information and Knowledge Management},
+pages = {2750–2760},
+numpages = {11},
+series = {CIKM '25}
 }
 ```
 

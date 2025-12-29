@@ -143,6 +143,12 @@ def collate_fn(batch, dict, device='cuda'):
     
     finetune_target = [d['target.finetune_target'] for d in batch]
     finetune_target = torch.tensor(finetune_target)
+    # Strict alignment check: targets and inputs must share the same batch size
+    if finetune_target.size(0) != src_tokens.size(0):
+        raise ValueError(
+            f"Collate mismatch: targets B={finetune_target.size(0)} vs src_tokens B={src_tokens.size(0)}. "
+            f"This indicates upstream dataset length misalignment."
+        )
     # finetune_target = pad_sequence(finetune_target, batch_first=True, padding_value=dict.pad())
 
     smi_name = [d['smi_name'] for d in batch]
@@ -195,22 +201,18 @@ def load_dataset(dictionary, task, split, args):
     max_seq_len = 512
     conf_size = args.conf_size
 
-    dataset = LMDBDataset(split_path)
-    # print(dataset[0])
-    # assert False
+    raw_dataset = LMDBDataset(split_path)
 
     if split == 'train':
-        tgt_dataset = KeyDataset(dataset, "target")
-        # print(tgt_dataset[0])
-        # assert False
-        smi_dataset = KeyDataset(dataset, "smi")
-        sample_dataset = ConformerSampleDataset(
-            dataset, seed, "atoms", "coordinates"
-        )
-        dataset = AtomTypeDataset(dataset, sample_dataset)
+        # Train: targets/smi 应来自原始 LMDB（与样本索引一致），
+        # 构型采样只改变坐标，不改变样本索引，保证一一对齐。
+        sample_dataset = ConformerSampleDataset(raw_dataset, seed, "atoms", "coordinates")
+        dataset = AtomTypeDataset(raw_dataset, sample_dataset)
+        tgt_dataset = KeyDataset(raw_dataset, "target")
+        smi_dataset = KeyDataset(raw_dataset, "smi")
     else:
         dataset = TTADataset(
-            dataset, seed, "atoms", "coordinates", conf_size
+            raw_dataset, seed, "atoms", "coordinates", conf_size
         )
         dataset = AtomTypeDataset(dataset, dataset)
         tgt_dataset = KeyDataset(dataset, "target")
