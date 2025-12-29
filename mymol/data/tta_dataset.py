@@ -32,9 +32,7 @@ class TTADataset(BaseWrapperDataset):
         # print(coord_idx)
         # print(self.dataset[smi_idx][self.coordinates])
         atoms = np.array(self.dataset[smi_idx][self.atoms])
-        # coordinates = np.array(self.dataset[smi_idx][self.coordinates][coord_idx]) 
-        
-        coordinates = np.array(self.dataset[smi_idx][self.coordinates][0]) # [0]0408
+        coordinates = np.array(self.dataset[smi_idx][self.coordinates][coord_idx])
         # print(coordinates)
         # print(coordinates.shape)
         smi = self.dataset[smi_idx]["smi"]

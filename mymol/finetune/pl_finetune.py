@@ -119,11 +119,7 @@ task_metainfo = {
     #     "std": [0.02213143402267657, 0.046936069870866196, 0.04751888787058615],
     #     "target_name": ["homo", "lumo", "gap"],
     # },
-    "qm9dft": {
-        "mean": [0.7654, -0.2762, 0.0598],
-        "std": [0.7492, 0.0740, 0.0610],
-        "target_name": ["homo", "lumo", "gap"],
-    },
+    # (removed 3-target qm9dft entry to avoid conflicts)
     "qm9dft": {
         "mean" : [
             0.763239,     # mu: Debye
@@ -147,6 +143,12 @@ task_metainfo = {
             45.6           # U0
             ],
         "target_name": ["mu", "alpha", "homo","lumo","gap","r2","zpve","U0"],
+    },
+    # 3-target variant commonly used: [homo, lumo, gap]
+    "qm9dft_three": {
+        "mean": [0.7654, -0.2762, 0.0598],
+        "std": [0.7492, 0.0740, 0.0610],
+        "target_name": ["homo", "lumo", "gap"],
     },
 }
 
@@ -185,9 +187,43 @@ def main():
     os.makedirs(cfg.finetune_args.log_path, exist_ok=True)
     logging.basicConfig(filename=cfg.finetune_args.log_path+'/finetune.log', level=logging.INFO)
 
-    # Set model mode for unified model
+    # Load datasets first to infer target dimension from data
+    if not getattr(cfg.finetune_args, 'train_with_3d', True):
+        print('Error: This simplified pipeline expects train_with_3d=True and LMDB inputs. Please update conf/run.yml.')
+        return
+    lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
+    lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
+    lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
+
+    # Infer num_classes from one batch if it mismatches config
+    from torch.utils.data import DataLoader
+    from mymol.finetune.load_data_finetune import collate_fn as _collate
+    try:
+        _peek = next(iter(DataLoader(
+            lmdb_data_train,
+            batch_size=min(2, max(1, int(getattr(cfg.finetune_args, 'batch_size', 32)))) ,
+            shuffle=False,
+            num_workers=0,
+            collate_fn=lambda b: _collate(b, dictionary),
+        )))
+        inferred_dim = int(_peek['target']['finetune_target'].size(1))
+    except Exception as e:
+        inferred_dim = cfg.finetune_args.num_classes
+        logging.error(f"Failed to infer target dim from data: {e}")
+    if inferred_dim != cfg.finetune_args.num_classes:
+        logging.info(f"Adjusting num_classes from {cfg.finetune_args.num_classes} to {inferred_dim} based on dataset")
+        cfg.finetune_args.num_classes = inferred_dim
+
+    # Set model mode and build model with correct num_classes
     cfg.finetune_args.model_mode = "finetune"
     my_model = UniMolModel(cfg.finetune_args, dictionary)
+    # Log model implementation path to ensure the intended module is used
+    import inspect
+    try:
+        impl_path = inspect.getsourcefile(UniMolModel)
+    except Exception:
+        impl_path = str(UniMolModel)
+    logging.info(f"UniMolModel implementation: {impl_path}")
     logging.info('Loading model parameters %s...' % cfg.finetune_args.model_path)
 
     classification_task = ['bbbp', 'bace', 'clintox', 'tox21', 'toxcast', 'sider', 'hiv', 'pcba',  'muv']
@@ -301,8 +337,25 @@ def main():
             # finetune_loss = FinetuneCrossEntropyLoss()
     else:
 
-        mean_task = task_metainfo[cfg.finetune_args.task_name]["mean"]
-        std_task = task_metainfo[cfg.finetune_args.task_name]["std"]
+        # Select proper mean/std for the task
+        if cfg.finetune_args.task_name == 'qm9dft':
+            # Use 3-target stats when dataset provides 3 targets; else 8-target
+            if getattr(cfg.finetune_args, 'num_classes', 0) == 3:
+                mean_task = task_metainfo['qm9dft_three']["mean"]
+                std_task = task_metainfo['qm9dft_three']["std"]
+            else:
+                mean_task = task_metainfo['qm9dft']["mean"]
+                std_task = task_metainfo['qm9dft']["std"]
+        else:
+            mean_task = task_metainfo[cfg.finetune_args.task_name]["mean"]
+            std_task = task_metainfo[cfg.finetune_args.task_name]["std"]
+        # Align mean/std length to inferred num_classes to avoid shape mismatch
+        if isinstance(mean_task, list) and len(mean_task) != cfg.finetune_args.num_classes:
+            logging.info(
+                f"Adjusting mean/std length from {len(mean_task)} to {cfg.finetune_args.num_classes} to match dataset"
+            )
+            mean_task = mean_task[: cfg.finetune_args.num_classes]
+            std_task = std_task[: cfg.finetune_args.num_classes]
 
         if cfg.finetune_args.task_name in ['qm7dft', 'qm8dft','qm9dft']:
             metric = "valid_agg_mae"
@@ -311,14 +364,7 @@ def main():
             metric = 'valid_agg_rmse'
             finetune_loss = FinetuneMSELoss(mean=mean_task, std=std_task, args=cfg.finetune_args)
 
-    # Set training configuration
-    # Simplified: assume LMDB-based 3D finetune datasets
-    if not getattr(cfg.finetune_args, 'train_with_3d', True):
-        print('Error: This simplified pipeline expects train_with_3d=True and LMDB inputs. Please update conf/run.yml.')
-        return
-    lmdb_data_train = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='train', args=cfg.finetune_args)
-    lmdb_data_valid = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='valid', args=cfg.finetune_args)
-    lmdb_data_test = load_dataset(dictionary, task=cfg.finetune_args.task_name, split='test', args=cfg.finetune_args)
+    # Datasets already loaded above
 
     if not cfg.finetune_args.use_lora:
         lightning_module = FinetuneLightningModule(my_model, finetune_loss, lmdb_data_train, lmdb_data_valid, lmdb_data_test, dictionary=dictionary, task_name=cfg.finetune_args.task_name, args=cfg.finetune_args)
@@ -341,11 +387,11 @@ def main():
             )
         else:
             checkpoint_callback = ModelCheckpoint(
-            monitor='val_res',
-            mode='max',
-            save_top_k=1,
-            verbose=True,
-            filename='best-checkpoint'
+                monitor='val_res',
+                mode='max',
+                save_top_k=1,
+                verbose=True,
+                filename='best-checkpoint'
             )
         trainer = pl.Trainer(
             max_epochs=cfg.finetune_args.epoch,
@@ -370,8 +416,9 @@ def main():
                 filename='best-checkpoint'
             )
         else:
+            # For regression, use mean MAE we log as 'val_mae_mean'
             checkpoint_callback = ModelCheckpoint(
-                monitor='val_res',
+                monitor='val_mae_mean',
                 mode='min',
                 save_top_k=1,
                 verbose=True,

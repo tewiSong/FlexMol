@@ -141,8 +141,28 @@ def collate_fn(batch, dict, device='cuda'):
         src_spatial_pos = None
 
     
-    finetune_target = [d['target.finetune_target'] for d in batch]
-    finetune_target = torch.tensor(finetune_target)
+    # Normalize targets strictly to [B, num_classes]
+    raw_targets = [d['target.finetune_target'] for d in batch]
+    processed_targets = []
+    target_lens = []
+    for t in raw_targets:
+        if isinstance(t, torch.Tensor):
+            tt = t.detach().cpu()
+        else:
+            tt = torch.as_tensor(t)
+        if tt.dim() == 0:
+            tt = tt.view(1)
+        else:
+            tt = tt.view(-1)
+        processed_targets.append(tt)
+        target_lens.append(tt.numel())
+    # All samples must have the same number of classes
+    if len(set(target_lens)) != 1:
+        raise ValueError(
+            f"Inconsistent target lengths in batch: {target_lens}. "
+            f"Ensure each sample provides a fixed-size vector of targets."
+        )
+    finetune_target = torch.stack(processed_targets, dim=0)
     # Strict alignment check: targets and inputs must share the same batch size
     if finetune_target.size(0) != src_tokens.size(0):
         raise ValueError(
@@ -154,8 +174,13 @@ def collate_fn(batch, dict, device='cuda'):
     smi_name = [d['smi_name'] for d in batch]
 
     # Node-level features (required by model's AtomFeature)
-    # 1) Atom types: derive from tokens to ensure length alignment with BOS/EOS
-    src_node_feat = src_tokens.clone()
+    # Prefer dataset-provided node features if present; otherwise fall back to tokens
+    if 'net_input.src_node_feat' in batch[0]:
+        src_node_feat_list = [d['net_input.src_node_feat'] for d in batch]
+        src_node_feat = pad_sequence(src_node_feat_list, batch_first=True, padding_value=dict.pad())
+    else:
+        # derive from tokens to ensure length alignment with BOS/EOS
+        src_node_feat = src_tokens.clone()
     # 2) In-degree: prefer dataset-provided; else derive from spatial_pos if available; else zeros
     if 'net_input.src_in_degree' in batch[0]:
         src_in_degree = [d['net_input.src_in_degree'] for d in batch]

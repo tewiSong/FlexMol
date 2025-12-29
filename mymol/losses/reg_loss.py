@@ -63,6 +63,17 @@ class FinetuneMSELoss(nn.Module):
     def compute_loss(self, net_output, sample, reduce=True):
         # Enforce strict regression contract: predictions must be [B, num_classes]
         predicts = net_output
+        # Debug: log raw target shape once per run to pinpoint mismatch source
+        import logging
+        raw_tgt = sample["target"]["finetune_target"]
+        try:
+            if not hasattr(self, "_logged_target_shape_once"):
+                logging.info(
+                    f"reg_loss: raw target shape={tuple(raw_tgt.shape)}; predicts shape={tuple(predicts.shape)}"
+                )
+                self._logged_target_shape_once = True
+        except Exception:
+            pass
         if predicts.dim() != 2:
             raise ValueError(
                 f"FinetuneSmoothMAELoss expects preds [B,num_classes], got {predicts.shape}"

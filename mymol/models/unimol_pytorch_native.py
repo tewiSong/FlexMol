@@ -961,8 +961,10 @@ class UniMolModel(nn.Module):
             # 3D bias and 3D encoder
             graph_attn_bias, enc3d_attn_heads = get_dist_features(src_distance, src_edge_type)
             x3d_tok = self.embed_tokens_3d(src_tokens)
+            node_feature_3d = self.atom_feature(src_node_feat, src_distance, "3d", src_in_degree=src_in_degree)
+            x3d_in = x3d_tok + node_feature_3d
             enc3d_x, enc3d_attn_heads, enc3d_delta, _, _, _ = self.encoder_3d(
-                x3d_tok, attn_mask=graph_attn_bias, padding_mask=padding_mask
+                x3d_in, attn_mask=graph_attn_bias, padding_mask=padding_mask
             )
 
             # Use the 3D->2D decoder to synthesize the 2D pair representation and use it as 2D encoder bias
@@ -1031,7 +1033,14 @@ class UniMolModel(nn.Module):
                 and hasattr(self, 'classification_heads')
                 and classification_head_name in self.classification_heads
             ):
-                head_out = self.classification_heads[classification_head_name](encmm_x, expected_batch=src_tokens.size(0))
+                import logging
+                if self.training:
+                    logging.info(
+                        f"_forward_finetune: encmm_x shape={tuple(encmm_x.shape)}, src_tokens B={src_tokens.size(0)}, L={src_tokens.size(1)}"
+                    )
+                head_out = self.classification_heads[classification_head_name](
+                    encmm_x, expected_batch=src_tokens.size(0)
+                )
                 if head_out.dim() != 2 or head_out.size(0) != src_tokens.size(0):
                     raise ValueError(
                         f"Classification head output shape {tuple(head_out.shape)} mismatches batch {src_tokens.size(0)}"
@@ -1062,15 +1071,22 @@ class UniMolModel(nn.Module):
         graph_attn_bias, graph_attn_bias_heads = get_dist_features(src_distance, src_edge_type)
         graph_2d_bias, graph_2d_bias_heads = get_2d_features(src_edge_input, src_spatial_pos)
         
-        # Token embeddings + 2D/3D node features
-        x = self.embed_tokens_2d(src_tokens)
+        # Token embeddings + 2D/3D node features (match original logic)
+        x2d_tok = self.embed_tokens_2d(src_tokens)
         node_feature_2d = self.atom_feature(src_node_feat, None, "2d", src_in_degree=src_in_degree)
+        x2d_in = x2d_tok + node_feature_2d
+
+        x3d_tok = self.embed_tokens_3d(src_tokens)
         node_feature_3d = self.atom_feature(src_node_feat, src_distance, "3d", src_in_degree=src_in_degree)
-        x = x + node_feature_2d
+        x3d_in = x3d_tok + node_feature_3d
         
-        # Encoders
-        enc3d_x, enc3d_attn_heads, enc3d_delta, _, _, _ = self.encoder_3d(x, attn_mask=graph_attn_bias, padding_mask=padding_mask)
-        enc2d_x, enc2d_attn_heads, enc2d_delta, _, _, enc2d_merged = self.encoder_2d(x, attn_mask=graph_2d_bias, padding_mask=padding_mask)
+        # Encoders consume their respective features
+        enc3d_x, enc3d_attn_heads, enc3d_delta, _, _, _ = self.encoder_3d(
+            x3d_in, attn_mask=graph_attn_bias, padding_mask=padding_mask
+        )
+        enc2d_x, enc2d_attn_heads, enc2d_delta, _, _, enc2d_merged = self.encoder_2d(
+            x2d_in, attn_mask=graph_2d_bias, padding_mask=padding_mask
+        )
         
         # 2D -> 3D decoder for fusion
         x3d_hat_in = self.embed_tokens_3d(src_tokens)
@@ -1216,12 +1232,9 @@ class MaskLMHead(nn.Module):
             raise RuntimeError(f"Unknown activation function: {activation}")
 
     def forward(self, features, masked_tokens=None, **kwargs):
-        # 统一采用 batch-first 约定：[B, L, H]
+        # Strictly require batch-first [B, L, H]; no auto-fix
         if features.dim() != 3:
-            raise ValueError(f"MaskLMHead expects 3D tensor, got {features.shape}")
-        # 若误传为 [L, B, H]，在此做一次性规范化
-        if features.size(0) > features.size(1):  # likely [L, B, H]
-            features = features.transpose(0, 1)
+            raise ValueError(f"MaskLMHead expects [B,L,H], got {features.shape}")
 
         # 仅在提供 masked_tokens 时，挑出被 mask 的位置，节省计算
         if masked_tokens is not None:
@@ -1269,20 +1282,21 @@ class ClassificationHead(nn.Module):
             raise RuntimeError(f"Unknown activation function: {activation}")
 
     def forward(self, features, **kwargs):
+        # Strictly require batch-first [B, L, H]; no auto-fix
         if features.dim() != 3:
             raise ValueError(f"ClassificationHead expects [B,L,H], got {features.shape}")
-        # Enforce batch-first contract based on true batch size from caller
-        expected_batch = kwargs.get("expected_batch", None)
-        if expected_batch is not None:
-            if features.size(0) == expected_batch:
-                pass  # already [B,L,H]
-            elif features.size(1) == expected_batch:
-                # input is [L,B,H] -> transpose to [B,L,H]
-                features = features.transpose(0, 1)
-            else:
-                raise ValueError(
-                    f"ClassificationHead got features {features.shape} not matching expected batch {expected_batch}"
-                )
+        if "expected_batch" not in kwargs:
+            raise ValueError("ClassificationHead requires 'expected_batch' to enforce [B,L,H] input")
+        expected_batch = kwargs["expected_batch"]
+        if features.size(0) != expected_batch:
+            raise ValueError(
+                f"ClassificationHead batch mismatch: features B={features.size(0)} vs expected {expected_batch}"
+            )
+        # One-time debug log to verify shapes at the true source
+        import logging
+        if self.training and not hasattr(self, "_logged_shape_once"):
+            logging.info(f"ClassificationHead input features shape={tuple(features.shape)}, expected_batch={expected_batch}")
+            self._logged_shape_once = True
         # Pool on the first token (CLS)
         x = features[:, 0, :]
         x = self.dropout(x)

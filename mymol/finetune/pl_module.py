@@ -117,7 +117,17 @@ class FinetuneLightningModule(pl.LightningModule):
         loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=True)
 
         # loss, sample_size, logging_output = self.loss_fn(net_output=outputs[0], sample=batch, reduce=True)
+        # Log raw loss (sum over elements by design of loss_fn)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        # Also log per-element normalized loss for interpretability: divide by B * num_classes when preds are [B,C]
+        if preds.dim() == 2:
+            denom = preds.size(0) * preds.size(1)
+            if denom > 0:
+                self.log('train_loss_per_elem', loss / denom, on_step=True, on_epoch=True, prog_bar=False, logger=True)
+        else:
+            # fallback: per-sample
+            if tgt_bsz > 0:
+                self.log('train_loss_per_sample', loss / tgt_bsz, on_step=True, on_epoch=True, prog_bar=False, logger=True)
         return loss
 
     def on_validation_epoch_start(self):
@@ -188,16 +198,66 @@ class FinetuneLightningModule(pl.LightningModule):
         if not self.trainer.is_global_zero or self.trainer.sanity_checking:
             return
         result = self.loss_fn.reduce_metrics(self.loss_list_valid, 'valid', 11)
-        self.log('val_res', result[0], on_step=False, on_epoch=True, prog_bar=True, logger=True)
+        # If regression returns per-target metrics (list), log each with target name
+        def _get_target_names(task):
+            mapping = {
+                'qm7dft': ['u0_atom'],
+                'qm8dft': [
+                    'E1-CC2','E2-CC2','f1-CC2','f2-CC2',
+                    'E1-PBE0','E2-PBE0','f1-PBE0','f2-PBE0',
+                    'E1-CAM','E2-CAM','f1-CAM','f2-CAM'
+                ],
+                'qm9dft': ['mu','alpha','homo','lumo','gap','r2','zpve','U0'],
+                'esol': ['logSolubility'],
+                'freesolv': ['freesolv'],
+                'lipo': ['lipo'],
+            }
+            return mapping.get(task, [])
+        if isinstance(result, (list, tuple)):
+            names = _get_target_names(self.task_name)
+            for i, val in enumerate(result):
+                name = names[i] if i < len(names) else f't{i}'
+                self.log(f'val_mae_{name}', float(val), on_step=False, on_epoch=True, prog_bar=True, logger=True)
+            # also log mean for quick glance
+            try:
+                mean_mae = sum(float(v) for v in result) / max(1, len(result))
+                self.log('val_mae_mean', float(mean_mae), on_step=False, on_epoch=True, prog_bar=True, logger=True)
+            except Exception:
+                pass
+        else:
+            # Fallback single metric (e.g., RMSE or AUC)
+            self.log('val_res', float(result), on_step=False, on_epoch=True, prog_bar=True, logger=True)
         return result
 
     def on_test_epoch_end(self):
         if not self.trainer.is_global_zero or self.trainer.sanity_checking:
             return
         result = self.loss_fn.reduce_metrics(self.loss_list_test, 'test', 11)
-
-
-        for res in result:
-            print(res)
-
+        def _get_target_names(task):
+            mapping = {
+                'qm7dft': ['u0_atom'],
+                'qm8dft': [
+                    'E1-CC2','E2-CC2','f1-CC2','f2-CC2',
+                    'E1-PBE0','E2-PBE0','f1-PBE0','f2-PBE0',
+                    'E1-CAM','E2-CAM','f1-CAM','f2-CAM'
+                ],
+                'qm9dft': ['mu','alpha','homo','lumo','gap','r2','zpve','U0'],
+                'esol': ['logSolubility'],
+                'freesolv': ['freesolv'],
+                'lipo': ['lipo'],
+            }
+            return mapping.get(task, [])
+        if isinstance(result, (list, tuple)):
+            names = _get_target_names(self.task_name)
+            for i, val in enumerate(result):
+                name = names[i] if i < len(names) else f't{i}'
+                self.log(f'test_mae_{name}', float(val), on_step=False, on_epoch=True, prog_bar=True, logger=True)
+            # also log mean for quick glance
+            try:
+                mean_mae = sum(float(v) for v in result) / max(1, len(result))
+                self.log('test_mae_mean', float(mean_mae), on_step=False, on_epoch=True, prog_bar=True, logger=True)
+            except Exception:
+                pass
+        else:
+            self.log('test_res', float(result), on_step=False, on_epoch=True, prog_bar=True, logger=True)
         return result
