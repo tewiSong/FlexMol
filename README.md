@@ -194,7 +194,7 @@ nthreads=20  # Number of threads
 reference_file="./conformation_generation/qm9/test_data_200.pkl"  # Reference file path
 output_dir="./conformation_generation/qm9"  # Output directory
 
-python ./mymol/utils/conf_gen_cal_metrics.py \
+python ./flexmol/utils/conf_gen_cal_metrics.py \
     --mode $mode \
     --nthreads $nthreads \
     --reference-file $reference_file \
@@ -206,7 +206,7 @@ python ./mymol/utils/conf_gen_cal_metrics.py \
 Fine-tune the pretrained model on the conformation generation task:
 
 ```bash
-python mymol/generation/pl_gen.py
+python flexmol/generation/pl_gen.py
 ```
 
 ### Step 3: Calculate Evaluation Metrics
@@ -220,7 +220,7 @@ nthreads=20  # Number of threads
 predict_file="/path/to/your/inference/results.pkl"  # Generated conformations file
 reference_file="/path/to/your/reference/data.pkl"  # Reference conformations file
 
-python mymol/utils/conf_gen_cal_metrics.py \
+python flexmol/utils/conf_gen_cal_metrics.py \
     --mode $mode \
     --threshold $threshold \
     --nthreads $nthreads \
@@ -271,7 +271,7 @@ The training behavior can be customized through configuration files located in t
     python -m torch.distributed.launch \
         --nproc_per_node=4 \
         --master_port=29500 \
-        mymol/run_pcqm/pl_train.py
+        flexmol/run_pcqm/pl_train.py
     ```
 
 5. Troubleshooting Multi-GPU Issues

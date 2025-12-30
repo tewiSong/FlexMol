@@ -29,7 +29,7 @@ export CUDA_VISIBLE_DEVICES=$GPU_IDS
 # Ensure Python loads fresh sources (no stale bytecode)
 export PYTHONDONTWRITEBYTECODE=1
 # Clean potential stale __pycache__
-find mymol -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+find flexmol -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 
 # Initialize conda for non-interactive shell
 # Try common conda installation paths
@@ -58,7 +58,7 @@ case $STAGE in
             --nnodes=1 \
             --nproc_per_node=$NUM_GPUS \
             --master_port=29500 \
-            mymol/pretrain_2d3d/pl_train.py
+            flexmol/pretrain_2d3d/pl_train.py
         ;;
     "stage2a")
         echo "Running Stage 2a: 2D-only pretraining via torchrun"
@@ -67,7 +67,7 @@ case $STAGE in
             --nnodes=1 \
             --nproc_per_node=$NUM_GPUS \
             --master_port=29501 \
-            mymol/only2d/pl_train.py
+            flexmol/only2d/pl_train.py
         ;;
     "stage2b")
         echo "Running Stage 2b: 3D-only pretraining via torchrun"
@@ -76,7 +76,7 @@ case $STAGE in
             --nnodes=1 \
             --nproc_per_node=$NUM_GPUS \
             --master_port=29502 \
-            mymol/only3d/pl_train.py
+            flexmol/only3d/pl_train.py
         ;;
     "finetune")
         echo "Running Finetuning via torchrun"
@@ -85,7 +85,7 @@ case $STAGE in
             --nnodes=1 \
             --nproc_per_node=$NUM_GPUS \
             --master_port=29503 \
-            mymol/finetune/pl_finetune.py
+            flexmol/finetune/pl_finetune.py
         ;;
     *)
         echo "Unknown stage: $STAGE"

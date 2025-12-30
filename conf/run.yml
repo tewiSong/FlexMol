@@ -4,7 +4,7 @@ preprocess_args:
 pretrain_args:
   dataset_name: pcqm
   data_path: dataset/paired/pcqm_nf.lmdb
-  dictionary_path: plMyMol/dataset/dict.txt
+  dictionary_path: dataset/dict.txt
   unimol_2d_path: 
   unimol_3d_path: 
   max_atoms: 256

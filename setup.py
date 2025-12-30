@@ -4,13 +4,10 @@ from setuptools import find_packages
 from setuptools import setup
 
 setup(
-    name="unimol",
+    name="flexmol",
     version="1.0.0",
     description="",
-    author="DP Technology",
-    author_email="unimol@dp.tech",
     license="The MIT License",
-    url="https://github.com/deepmodeling/Uni-Mol",
     packages=find_packages(
         exclude=["scripts", "tests", "example_data", "docker", "figure"]
     ),

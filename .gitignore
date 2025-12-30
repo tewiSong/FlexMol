@@ -2,9 +2,9 @@ logs/
 .idea/
 __pycache__/
 dataset
-mymol/__pycache__/
-mymol/data/__pycache__/
-mymol/run/__pycache__/
+flexmol/__pycache__/
+flexmol/data/__pycache__/
+flexmol/run/__pycache__/
 dataset/valid.lmdb
 dataset/train.lmdb
 log/
