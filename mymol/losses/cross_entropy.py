@@ -6,7 +6,6 @@ import math
 import torch
 import torch.nn.functional as F
 import pandas as pd
-# from unicore.losses.cross_entropy import CrossEntropyLoss
 from sklearn.metrics import roc_auc_score
 import numpy as np
 import warnings
@@ -19,18 +18,11 @@ class FinetuneCrossEntropyLoss(nn.Module):
 
     def forward(self, output, sample, reduce=True, is_training=False):
         """Compute the loss for the given sample.
-
         Returns a tuple with three elements:
         1) the loss
         2) the sample size, which is used as the denominator for the gradient
         3) logging outputs to display while training
         """
-        # net_output = model(
-        #     **sample["net_input"],
-        #     features_only=True,
-        #     classification_head_name=self.args.classification_head_name,
-        # )
-        # logit_output = net_output[0]
         loss = self.compute_loss(output, sample, reduce=reduce)
         sample_size = sample["target"]["finetune_target"].size(0)
         if not is_training:
@@ -75,7 +67,7 @@ class FinetuneCrossEntropyLoss(nn.Module):
                 for log in logging_outputs
             )
             probs = torch.cat([log['prob'] for log in logging_outputs], dim=0)
-           
+            
             if probs.size(-1) == 2:
                 # binary classification task, add auc score
                 targets = torch.cat(
@@ -98,34 +90,15 @@ class FinetuneCrossEntropyLoss(nn.Module):
 
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
-        """
-        Whether the logging outputs returned by `forward` can be summed
-        across workers prior to calling `reduce_metrics`. Setting this
-        to True will improves distributed training speed.
-        """
         return is_train
 
 
-# @register_loss("multi_task_BCE")
 class MultiTaskBCELoss(nn.Module):
     def __init__(self, args):
         super().__init__()
         self.args = args
 
     def forward(self, output, sample, reduce=True, is_training=False):
-        """Compute the loss for the given sample.
-        Returns a tuple with three elements:
-        1) the loss
-        2) the sample size, which is used as the denominator for the gradient
-        3) logging outputs to display while training
-        """
-        # net_output = model(
-        #     **sample["net_input"],
-        #     masked_tokens=None,
-        #     features_only=True,
-        #     classification_head_name=self.args.classification_head_name,
-        # )
-        # logit_output = net_output[0]
         is_valid = sample["target"]["finetune_target"] > -0.5
         loss = self.compute_loss(
             output, sample, reduce=reduce, is_valid=is_valid
@@ -152,9 +125,7 @@ class MultiTaskBCELoss(nn.Module):
 
     def compute_loss(self, net_output, sample, reduce=True, is_valid=None):
         pred = net_output[is_valid].float()
-       
         targets = sample["target"]["finetune_target"][is_valid].float()
-        # targets = targets + 1.0
         loss = F.binary_cross_entropy_with_logits(
             pred,
             targets,
@@ -164,10 +135,8 @@ class MultiTaskBCELoss(nn.Module):
 
     @staticmethod
     def reduce_metrics(logging_outputs, split="valid", conf_size=11):
-        """Aggregate logging outputs from data parallel training."""
         loss_sum = sum(log['loss'].float().cpu() for log in logging_outputs)
         sample_size = sum(log['sample_size'] for log in logging_outputs)
-        # we divide by log(2) to convert the loss from base e to base 2
         loss_avg = loss_sum / sample_size / math.log(2)
         if "valid" in split or "test" in split:
             agg_auc_list = []
@@ -187,30 +156,17 @@ class MultiTaskBCELoss(nn.Module):
                 .numpy()
                 .mean(axis=1)
             )
-            # [test_size, num_classes] = [test_size * conf_size, num_classes].mean(axis=1)
             for i in range(y_true.shape[1]):
-                # AUC is only defined when there is at least one positive data.
                 if np.sum(y_true[:, i] == 1) > 0 and np.sum(y_true[:, i] == 0) > 0:
-                    # ignore nan values
                     is_labeled = y_true[:, i] > -0.5
                     agg_auc_list.append(
                         roc_auc_score(y_true[is_labeled, i], y_pred[is_labeled, i])
                     )
-            if len(agg_auc_list) < y_true.shape[1]:
-                warnings.warn("Some target is missing!")
             if len(agg_auc_list) == 0:
-                raise RuntimeError(
-                    "No positively labeled data available. Cannot compute Average Precision."
-                )
+                raise RuntimeError("No positively labeled data available.")
             agg_auc = sum(agg_auc_list) / len(agg_auc_list)
-            # metrics.log_scalar(f"{split}_agg_auc", agg_auc, sample_size, round=4)
             return agg_auc
 
     @staticmethod
     def logging_outputs_can_be_summed(is_train) -> bool:
-        """
-        Whether the logging outputs returned by `forward` can be summed
-        across workers prior to calling `reduce_metrics`. Setting this
-        to True will improves distributed training speed.
-        """
         return is_train

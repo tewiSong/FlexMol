@@ -138,7 +138,7 @@ Train the model using both 2D and 3D molecular features:
 Continue pretraining with 2D molecular features only:
 
 ```bash
-./scripts/train_multi_gpu.sh stage2a 4 0,1,2,3
+./scripts/train_multi_gpu.sh stage2a 1 0
 ```
 
 
@@ -146,7 +146,7 @@ Continue pretraining with 2D molecular features only:
 
 Continue pretraining with 3D molecular features only:
 ```bash
-./scripts/train_multi_gpu.sh stage2b 4 0,1,2,3
+./scripts/train_multi_gpu.sh stage2b 1 0
 
 ```
 
@@ -165,6 +165,20 @@ Fine-tune the pretrained model for downstream molecular property prediction task
 ```bash
 sbatch ./scripts/train_multi_gpu.sh finetune 1 0
 ```
+**Fine-tune task_num setting:**
+### Classification
+
+| Dataset  | BBBP | BACE | ClinTox | Tox21 | ToxCast | SIDER | HIV | PCBA | MUV |
+|----------|------|------|----------|-------|---------|-------|-----|------|-----|
+| task_num | 2    | 2    | 2        | 12    | 617     | 27    | 2   | 128  | 17  |
+
+### Regression
+
+| Dataset  | ESOL | FreeSolv | Lipo | QM7 | QM8 | QM9 |
+|----------|------|----------|------|-----|-----|-----|
+| task_num | 1    | 1        | 1    | 1   | 12  | 3   |
+
+
 
 ## Molecular Conformation Generation
 

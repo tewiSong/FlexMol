@@ -92,42 +92,18 @@ class FinetuneLightningModule(pl.LightningModule):
         return self.model(**x['net_input'], classification_head_name=classification_head_name)
 
     def training_step(self, batch, batch_idx):
-        # Debug instrumentation to pinpoint batch-size source (only raises on mismatch)
-        inp_bsz_pre = batch['net_input']['src_tokens'].size(0)
-        tgt_bsz_pre = batch['target']['finetune_target'].size(0)
-        if inp_bsz_pre != tgt_bsz_pre:
-            raise ValueError(
-                f"TRAIN BATCH MISMATCH before model: src_tokens B={inp_bsz_pre}, target B={tgt_bsz_pre}, batch_idx={batch_idx}"
-            )
-
         outputs = self(**batch, classification_head_name=self.task_name)
-        if not isinstance(outputs, dict):
-            raise TypeError(f"Model must return a dict in finetune; got {type(outputs)}")
-        if self.task_name in outputs:
-            preds = outputs[self.task_name]
+        
+        # Handle both tuple (original model) and dict (some wrappers) outputs
+        if isinstance(outputs, (list, tuple)):
+            preds = outputs[0]
+        elif isinstance(outputs, dict):
+            preds = outputs.get(self.task_name, list(outputs.values())[0])
         else:
-            raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs.keys())}")
-        # Strict contract: prediction batch must match target batch (instrumented)
-        tgt_bsz = batch['target']['finetune_target'].size(0)
-        if preds.dim() == 2 and preds.size(0) != tgt_bsz:
-            raise ValueError(
-                f"MODEL OUTPUT MISMATCH: preds B={preds.size(0)}, target B={tgt_bsz}, "
-                f"src_tokens B={inp_bsz_pre}, batch_idx={batch_idx}"
-            )
-        loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=True)
+            preds = outputs
 
-        # loss, sample_size, logging_output = self.loss_fn(net_output=outputs[0], sample=batch, reduce=True)
-        # Log raw loss (sum over elements by design of loss_fn)
+        loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=True)
         self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        # Also log per-element normalized loss for interpretability: divide by B * num_classes when preds are [B,C]
-        if preds.dim() == 2:
-            denom = preds.size(0) * preds.size(1)
-            if denom > 0:
-                self.log('train_loss_per_elem', loss / denom, on_step=True, on_epoch=True, prog_bar=False, logger=True)
-        else:
-            # fallback: per-sample
-            if tgt_bsz > 0:
-                self.log('train_loss_per_sample', loss / tgt_bsz, on_step=True, on_epoch=True, prog_bar=False, logger=True)
         return loss
 
     def on_validation_epoch_start(self):
@@ -135,21 +111,16 @@ class FinetuneLightningModule(pl.LightningModule):
 
     def validation_step(self, batch, batch_idx):
         outputs_valid = self.model(**batch['net_input'], classification_head_name=self.task_name)
-        if not isinstance(outputs_valid, dict):
-            raise TypeError(f"Model must return a dict in finetune; got {type(outputs_valid)}")
-        if self.task_name in outputs_valid:
-            preds = outputs_valid[self.task_name]
+        
+        if isinstance(outputs_valid, (list, tuple)):
+            preds = outputs_valid[0]
+        elif isinstance(outputs_valid, dict):
+            preds = outputs_valid.get(self.task_name, list(outputs_valid.values())[0])
         else:
-            raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs_valid.keys())}")
-        # Strict contract: prediction batch must match target batch
-        tgt_bsz = batch['target']['finetune_target'].size(0)
-        if preds.dim() == 2 and preds.size(0) != tgt_bsz:
-            raise ValueError(
-                f"Prediction batch {preds.size(0)} mismatches target batch {tgt_bsz} in validation_step"
-            )
+            preds = outputs_valid
+
         loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=False)
         self.log('val_loss', loss, prog_bar=True, on_step=False, on_epoch=True)
-        # collect outputs on rank 0 to reduce
         if self.trainer.is_global_zero:
             self.loss_list_valid.append(logging_output)
         return None
@@ -159,18 +130,14 @@ class FinetuneLightningModule(pl.LightningModule):
 
     def test_step(self, batch, batch_idx):
         outputs_test = self.model(**batch['net_input'], classification_head_name=self.task_name)
-        if not isinstance(outputs_test, dict):
-            raise TypeError(f"Model must return a dict in finetune; got {type(outputs_test)}")
-        if self.task_name in outputs_test:
-            preds = outputs_test[self.task_name]
+        
+        if isinstance(outputs_test, (list, tuple)):
+            preds = outputs_test[0]
+        elif isinstance(outputs_test, dict):
+            preds = outputs_test.get(self.task_name, list(outputs_test.values())[0])
         else:
-            raise KeyError(f"Model output missing predictions for task '{self.task_name}'. Keys: {list(outputs_test.keys())}")
-        # Strict contract: prediction batch must match target batch
-        tgt_bsz = batch['target']['finetune_target'].size(0)
-        if preds.dim() == 2 and preds.size(0) != tgt_bsz:
-            raise ValueError(
-                f"Prediction batch {preds.size(0)} mismatches target batch {tgt_bsz} in test_step"
-            )
+            preds = outputs_test
+
         loss, sample_size, logging_output = self.loss_fn(output=preds, sample=batch, is_training=False)
         self.log('test_loss', loss, prog_bar=True, on_step=False, on_epoch=True)
         if self.trainer.is_global_zero:

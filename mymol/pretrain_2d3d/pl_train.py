@@ -17,7 +17,7 @@ from mymol.data.load_data import load_2d3d_dataset
 from conf_parser import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss
-from mymol.pretrain_2d3d import MyLightningWOValidModule
+from mymol.pretrain_2d3d import LightningModule2D3D
 # Use native PyTorch Dictionary
 from mymol.data.pytorch_datasets import Dictionary
 
@@ -160,7 +160,7 @@ def main():
 
 
     lmdb_data_train = load_2d3d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_args)
-    lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_args)
+    lightning_module = LightningModule2D3D(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_args)
 
         
 
@@ -186,14 +186,13 @@ def main():
         max_epochs=cfg.pretrain_args.epoch,
         gradient_clip_val=1.0,
         gradient_clip_algorithm='norm',
-        accelerator=cfg.pretrain_args.device,
-        # accelerator='cpu',
+        accelerator='gpu',
         callbacks=[checkpoint_callback_best, checkpoint_callback_last, lr_monitor],
         logger=logger,
         strategy="ddp_find_unused_parameters_true",  # Enable unused parameter detection for DDP
-        devices="auto",  # Auto-detect available devices
-        num_nodes=1,
-        precision=16 if cfg.pretrain_args.device == "cuda" else 32  # Mixed precision for faster training
+        devices=torch.cuda.device_count(),
+        precision="16-mixed",  # Mixed precision for faster training
+        num_sanity_val_steps=0,
     )
     
     # Full resume from checkpoint if provided in YAML

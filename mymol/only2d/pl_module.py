@@ -38,9 +38,9 @@ class PolynomialDecayLR(_LRScheduler):
 #         else:
 #             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
-class MyLightningWOValidModule(pl.LightningModule):
+class LightningModule2D(pl.LightningModule):
     def __init__(self, model, loss_fn, train_dataset, dictionary, args):
-        super(MyLightningWOValidModule, self).__init__()
+        super().__init__()
         self.model = model
         self.loss_fn = loss_fn
         self.lr = args.lr
@@ -54,9 +54,9 @@ class MyLightningWOValidModule(pl.LightningModule):
         self.loss_restruct = 1
         self.loss_cs = 1
         self.power = args.power
-
-        self.num_batches = len(self.train_dataloader())
-        self.max_iters = self.num_batches * self.epochs
+        
+        # Calculate max_iters later to avoid calling train_dataloader() in __init__
+        self.max_iters = None
 
     def cosine_weight(self, step, total_steps):
         # Cosine function from pi to 2pi
@@ -88,9 +88,10 @@ class MyLightningWOValidModule(pl.LightningModule):
         # if self.current_epoch >= 8:  
         #     for param in self.model.encoder_2d.parameters():
         #         param.requires_grad = False
+        #         param.requires_grad = False
 
-        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('stp_loss', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('stp_loss', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
         
         
         return loss
@@ -104,6 +105,11 @@ class MyLightningWOValidModule(pl.LightningModule):
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
+        
+        if self.max_iters is None:
+            num_batches = len(self.train_dataloader())
+            self.max_iters = num_batches * self.epochs
+            
         # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
         # return [optimizer], [scheduler]
         scheduler = PolynomialDecayLR(

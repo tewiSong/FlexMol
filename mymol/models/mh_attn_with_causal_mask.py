@@ -87,43 +87,25 @@ class SelfMultiheadAttention(nn.Module):
         assert k is not None
         src_len = k.size(1)
 
-        # Create the causal mask
-        causal_mask = torch.triu(torch.ones((tgt_len, tgt_len), device=query.device), diagonal=1).bool()
-
-        # Apply causal mask to attention weights
+        # Compute attention weights - maintain [B*H, L, L] 3D layout
         attn_weights = torch.bmm(q, k.transpose(1, 2))
-        attn_weights = attn_weights.view(bsz, self.num_heads, tgt_len, src_len)
-        attn_weights_unmasked = attn_weights.clone()
-        attn_weights.masked_fill_(causal_mask, float("-inf"))
-        attn_weights = attn_weights.view(bsz * self.num_heads, tgt_len, src_len)
-
-        attn_weights_unmasked = attn_weights_unmasked.view(bsz * self.num_heads, tgt_len, src_len)
 
         if key_padding_mask is not None:
-            # don't attend to padding symbols
+            # Reshape temporarily to apply mask via broadcasting, then flatten back to 3D
+            mask = key_padding_mask.unsqueeze(1).unsqueeze(2).to(torch.bool) # [B, 1, 1, L]
             attn_weights = attn_weights.view(bsz, self.num_heads, tgt_len, src_len)
-            attn_weights.masked_fill_(
-                key_padding_mask.unsqueeze(1).unsqueeze(2).to(torch.bool), float("-inf")
-            )
-            attn_weights_unmasked = attn_weights_unmasked.view(bsz * self.num_heads, tgt_len, src_len)
+            attn_weights = attn_weights.masked_fill(mask, float("-inf"))
+            attn_weights = attn_weights.view(bsz * self.num_heads, tgt_len, src_len)
 
-            attn_weights_unmasked = attn_weights_unmasked.view(bsz, self.num_heads, tgt_len, src_len)
-            attn_weights_unmasked.masked_fill_(
-                key_padding_mask.unsqueeze(1).unsqueeze(2).to(torch.bool), float("-inf")
-            )
-            attn_weights_unmasked = attn_weights_unmasked.view(bsz * self.num_heads, tgt_len, src_len)
-
-   
+        # Now both are [B*H, L, L], addition is native and correct.
         attn_weights += attn_bias
+        
         attn = softmax_dropout(
-            attn_weights, self.dropout, self.training, inplace=False,
+            attn_weights, 
+            self.dropout, 
+            self.training, 
+            inplace=False,
         )
-        attn_weights_unmasked += attn_bias
-        attn_unmask = softmax_dropout(
-            attn_weights_unmasked, self.dropout, self.training, inplace=False,
-        )
-           
-
 
         o = torch.bmm(attn, v)
         assert list(o.size()) == [bsz * self.num_heads, tgt_len, self.head_dim]
@@ -136,7 +118,7 @@ class SelfMultiheadAttention(nn.Module):
         )
         o = self.out_proj(o)
      
-        return o, attn_weights_unmasked
+        return o, attn_weights
 
 
 

@@ -9,6 +9,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 from .pytorch_datasets import BaseWrapperDataset
 from . import data_utils
+import copy
 
 
 class PadEdgeInputDataset(BaseWrapperDataset):
@@ -48,33 +49,49 @@ class Add2DConformerDataset(BaseWrapperDataset):
     """Add 2D conformer coordinates to molecules"""
     
     def __init__(self, dataset, smi, atoms, coordinates):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.smi = smi
         self.atoms = atoms
         self.coordinates = coordinates
-        self.set_epoch(None)
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        self.epoch = epoch  
-
-    @lru_cache(maxsize=16)
-    def __cached_item__(self, index: int, epoch: int):
-        atoms = np.array(self.dataset[index][self.atoms])
-        assert len(atoms) > 0
-        smi = self.dataset[index][self.smi]
-        coordinates_2d = smi2_2Dcoords(smi)
-        coordinates = self.dataset[index][self.coordinates]
-        # Handle both list and numpy array cases
-        if isinstance(coordinates, np.ndarray):
-            # If coordinates is a numpy array, convert to list and append
-            coordinates = [coordinates, coordinates_2d]
-        else:
-            # If coordinates is already a list, append to it
-            coordinates.append(coordinates_2d)
-        return {"smi": smi, "atoms": atoms, "coordinates": coordinates}
+        super().set_epoch(epoch)
+        self._cache = {}
 
     def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            return copy.deepcopy(self._cache[cache_key])
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
+    def __cached_item__(self, index: int, epoch: int):
+        raw_item = self.dataset[index]
+        atoms = np.array(raw_item[self.atoms])
+        assert len(atoms) > 0
+        smi = raw_item[self.smi]
+        coordinates_2d = smi2_2Dcoords(smi)
+        
+        # ROOT CAUSE FIX: Handle stacked numpy arrays correctly
+        raw_coordinates = raw_item[self.coordinates]
+        if isinstance(raw_coordinates, np.ndarray):
+            if raw_coordinates.ndim == 3:
+                # [C, N, 3] -> convert to list of [N, 3]
+                coordinates = [raw_coordinates[i] for i in range(raw_coordinates.shape[0])]
+            else:
+                # [N, 3] -> wrap in list
+                coordinates = [raw_coordinates]
+        elif isinstance(raw_coordinates, (list, tuple)):
+            coordinates = list(raw_coordinates)
+        else:
+            coordinates = [np.array(raw_coordinates)]
+            
+        # Append the 2D conformer
+        coordinates.append(coordinates_2d)
+        
+        return {"smi": smi, "atoms": atoms, "coordinates": coordinates}
 
 
 class Add2DConformerDataset2D3D(BaseWrapperDataset):
@@ -85,37 +102,50 @@ class Add2DConformerDataset2D3D(BaseWrapperDataset):
         self.smi = smi
         self.atoms = atoms
         self.coordinates = coordinates
-        self.set_epoch(None)
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        self.epoch = epoch  
+        super().set_epoch(epoch)
+        self._cache = {}
 
-    @lru_cache(maxsize=16)
+    def __getitem__(self, index: int):
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            return copy.deepcopy(self._cache[cache_key])
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
     def __cached_item__(self, index: int, epoch: int):
-        atoms = np.array(self.dataset[index][self.atoms])
+        raw_item = self.dataset[index]
+        atoms = np.array(raw_item[self.atoms])
         assert len(atoms) > 0
-        smi = self.dataset[index][self.smi]
+        smi = raw_item[self.smi]
         coordinates_2d = smi2_2Dcoords(smi)
-        coordinates = self.dataset[index][self.coordinates]
-        # Handle both list and numpy array cases
-        if isinstance(coordinates, np.ndarray):
-            # If coordinates is a numpy array, convert to list and append
-            coordinates = [coordinates, coordinates_2d]
+        
+        # ROOT CAUSE FIX: Handle stacked numpy arrays correctly
+        raw_coordinates = raw_item[self.coordinates]
+        if isinstance(raw_coordinates, np.ndarray):
+            if raw_coordinates.ndim == 3:
+                coordinates = [raw_coordinates[i] for i in range(raw_coordinates.shape[0])]
+            else:
+                coordinates = [raw_coordinates]
+        elif isinstance(raw_coordinates, (list, tuple)):
+            coordinates = list(raw_coordinates)
         else:
-            # If coordinates is already a list, append to it
-            coordinates.append(coordinates_2d)
+            coordinates = [np.array(raw_coordinates)]
+            
+        coordinates.append(coordinates_2d)
+        
         return {
             "atoms": atoms,
             "coordinates": coordinates,
-            "in_degree": self.dataset[index]['in_degree'],
-            "edge_input": self.dataset[index]['edge_input'],
-            "spatial_pos": self.dataset[index]['spatial_pos'],
-            "x": self.dataset[index]['x'],
+            "in_degree": raw_item.get('in_degree'),
+            "edge_input": raw_item.get('edge_input'),
+            "spatial_pos": raw_item.get('spatial_pos'),
+            "x": raw_item.get('x'),
             "smi": smi,
         }
-
-    def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
 
 
 def smi2_2Dcoords(smi):

@@ -39,9 +39,9 @@ class MyLightningWOValidModule(pl.LightningModule):
         self.loss_restruct = args.rec_loss
         self.loss_cs = args.cs_loss
         self.power = args.power
-
-        self.num_batches = len(self.train_dataloader())
-        self.max_iters = self.num_batches * self.epochs
+        
+        # Calculate max_iters later to avoid calling train_dataloader() in __init__
+        self.max_iters = None
 
     def cosine_weight(self, step, total_steps):
         # Cosine function from pi to 2pi
@@ -99,11 +99,11 @@ class MyLightningWOValidModule(pl.LightningModule):
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens, weight_loss_rcst)
 
 
-        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('stp_loss_smooth_l1', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('node_feat_loss', logging_output['node_feat_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('reconstruction_loss', logging_output['reconstruction_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('cs_loss', logging_output['cs_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('stp_loss_smooth_l1', logging_output['masked_stp_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('node_feat_loss', logging_output['node_feat_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
         
         
         return loss
@@ -117,6 +117,10 @@ class MyLightningWOValidModule(pl.LightningModule):
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
+
+        if self.max_iters is None:
+            num_batches = len(self.train_dataloader())
+            self.max_iters = num_batches * self.epochs
 
         scheduler = PolynomialDecayLR(
             optimizer, 

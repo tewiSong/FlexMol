@@ -3,8 +3,8 @@ preprocess_args:
   lmdb_path: dataset/paired/pcqm_nf.lmdb
 pretrain_args:
   dataset_name: pcqm
-  data_path: /home/songt/plMyMol/dataset/paired/pcqm_nf.lmdb
-  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
+  data_path: dataset/paired/pcqm_nf.lmdb
+  dictionary_path: plMyMol/dataset/dict.txt
   unimol_2d_path: 
   unimol_3d_path: 
   max_atoms: 256
@@ -45,12 +45,21 @@ pretrain_args:
   encoder_layers: 8
   decoder_layers: 8
   encoder_attention_heads: 64
+  encoder_embed_dim: 512
+  encoder_ffn_embed_dim: 2048
+  activation_fn: gelu
+  pooler_activation_fn: tanh
+  pooler_dropout: 0.0
+  emb_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.0
+  max_seq_len: 512
   max_steps: 100000000
   epoch: 30
   dropout: 0.1
   valid_steps: 10000
   num_workers: 0
-  init_checkpoint: models/best-checkpoint_183.ckpt
+  init_checkpoint: models/best-checkpoint_pretrain.ckpt
   task_name:
   wd: 0.0001
   device: cuda
@@ -64,6 +73,16 @@ finetune_args:
   init_checkpoint:
   encoder_layers: 8
   decoder_layers: 8
+  encoder_attention_heads: 64
+  encoder_embed_dim: 512
+  encoder_ffn_embed_dim: 2048
+  activation_fn: gelu
+  pooler_activation_fn: tanh
+  pooler_dropout: 0.0
+  emb_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.0
+  max_seq_len: 512
   power: 1.0
   save_steps: 10000
   warm_up_steps: 30000
@@ -76,24 +95,38 @@ finetune_args:
   mode: train
   max_atoms: 256
   multi_hop_max_dist: 500
+  device: cuda
+  # model_path: models/best-checkpoint_3d.ckpt
+  # task_name: qm9dft
+  # train_with_2d: False
+  # train_with_3d: True
+  # num_classes: 8
+  # conf_size: 11
+  # batch_size: 128
+  # learning_rate: 0.00005
+  # val_check_interval: 500
+  # lora_rank: 64
+  # epoch: 40
+  # dropout: 0.0
+  # use_lora: True
+  # save_metric: val
   model_path: models/best-checkpoint_3d.ckpt
-  task_name: qm9dft
+  task_name: bbbp
   train_with_2d: False
   train_with_3d: True
-  num_classes: 8
+  num_classes: 2
   conf_size: 11
   batch_size: 128
-  learning_rate: 0.00005
-  val_check_interval: 500
+  learning_rate: 0.00001
+  val_check_interval: 5
   lora_rank: 64
-  epoch: 10
+  epoch: 50
   dropout: 0.0
   use_lora: True
   save_metric: val
-  device: cuda
 generation_args:
-  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
-  conformation_generation_path: /home/beihang/stw/dataset/conformation_generation
+  dictionary_path: dataset/dict.txt
+  conformation_generation_path: dataset/conformation_generation
   smooth: 0.1
   topN: 20
   recycles: 4
@@ -127,9 +160,6 @@ generation_args:
   multi_hop_max_dist: 500
   train_with_3d: True
   train_with_2d: False
-  # model_path: /home/stw/plMyMol/tb_logs/pcqm/version_195/checkpoints/best_train_loss_model.ckpt
-  # model_path: tb_logs/unimol2d/version_4/checkpoints/epoch=2-step=250002.ckpt
-  # model_path: tb_logs/unimol3d_on_v9_ep1/version_0/checkpoints/best-checkpoint.ckpt
   model_path: tb_logs/unimol3d/unimol_3d_2M/best-checkpoint_3d.ckpt
   gen_task_name: drug
   learning_rate: 0.00002
@@ -145,8 +175,8 @@ generation_args:
   masked_dist_loss: 1
 pretrain_3d_args:
   dataset_name: unimol3d_1024dim
-  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
-  unimol_3d_path: data/only3d
+  dictionary_path: dataset/dict.txt
+  unimol_3d_path: dataset/only3d
   data_path:
   max_atoms: 256
   conf_size: 11
@@ -170,6 +200,16 @@ pretrain_3d_args:
   warm_up_steps: 200000
   cooldown_rate: 1.4
   temperature: 0.2
+  encoder_attention_heads: 64
+  encoder_embed_dim: 512
+  encoder_ffn_embed_dim: 2048
+  activation_fn: gelu
+  pooler_activation_fn: tanh
+  pooler_dropout: 0.0
+  emb_dropout: 0.1
+  attention_dropout: 0.1
+  activation_dropout: 0.0
+  max_seq_len: 512
   encoder_layers: 8
   decoder_layers: 8
   max_steps: 100000000
@@ -180,7 +220,7 @@ pretrain_3d_args:
   init_checkpoint:
   task_name:
   wd: 0.0001
-  pretrain_model_path: models/best-checkpoint_183.ckpt
+  pretrain_model_path: models/best-checkpoint_pretrain.ckpt
   masked_token_loss: 2
   masked_coord_loss: 5
   masked_dist_loss: 10
@@ -192,7 +232,7 @@ pretrain_3d_args:
   device: cuda
 pretrain_2d_args:
   dataset_name: unimol2d_200hop
-  dictionary_path: /home/songt/plMyMol/dataset/dict.txt
+  dictionary_path: dataset/dict.txt
   unimol_2d_path: data/only2d
   data_path:
   max_atoms: 256
@@ -227,7 +267,7 @@ pretrain_2d_args:
   init_checkpoint:
   task_name:
   wd: 0.0001
-  pretrain_model_path: models/best-checkpoint_183.ckpt
+  pretrain_model_path: models/best-checkpoint_pretrain.ckpt
   masked_token_loss: 2
   mask_delta_coord_loss: 1
   masked_delta_dist_loss: 1

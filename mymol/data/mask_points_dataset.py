@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import numpy as np
 import torch
+import copy
 from .pytorch_datasets import Dictionary
 from .pytorch_datasets import BaseWrapperDataset
 from . import data_utils
@@ -67,12 +68,7 @@ class MaskPointsDataset(BaseWrapperDataset):
         leave_unmasked_prob: float = 0.1,
         random_token_prob: float = 0.1,
     ):
-        assert 0.0 < mask_prob < 1.0
-        assert 0.0 <= random_token_prob <= 1.0
-        assert 0.0 <= leave_unmasked_prob <= 1.0
-        assert random_token_prob + leave_unmasked_prob <= 1.0
-
-        self.dataset = dataset
+        super().__init__(dataset)
         self.coord_dataset = coord_dataset
         self.vocab = vocab
         # 2D features
@@ -89,14 +85,13 @@ class MaskPointsDataset(BaseWrapperDataset):
         self.mask_prob = mask_prob
         self.leave_unmasked_prob = leave_unmasked_prob
         self.random_token_prob = random_token_prob
+        self._cache = {}
 
         if random_token_prob > 0.0:
             weights = np.ones(len(self.vocab))
             weights[vocab.special_index()] = 0
             self.weights = weights / weights.sum()
 
-        self.epoch = None
-        
         # Assign the appropriate function based on noise_type
         if self.noise_type == "trunc_normal":
             self.noise_f = trunc_normal_noise
@@ -110,13 +105,17 @@ class MaskPointsDataset(BaseWrapperDataset):
     def set_epoch(self, epoch, **unused):
         super().set_epoch(epoch)
         self.coord_dataset.set_epoch(epoch)
-        self.dataset.set_epoch(epoch)
-        self.epoch = epoch
+        self._cache = {}
 
     def __getitem__(self, index: int):
-        return self.__getitem_cached__(self.epoch, index)
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            # Return a DEEP copy to prevent downstream poisoning of the cache
+            return copy.deepcopy(self._cache[cache_key])
+        res = self.__getitem_cached__(self.epoch, index)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
 
-    @lru_cache(maxsize=16)
     def __getitem_cached__(self, epoch: int, index: int):
         ret = {}
         with data_utils.numpy_seed(self.seed, epoch, index):
@@ -135,6 +134,12 @@ class MaskPointsDataset(BaseWrapperDataset):
             
             coord = self.coord_dataset[index]
             sz = len(item)
+
+            # Root cause fix: KeyDataset cache was removed. Now enforce strict alignment
+            # across ALL input modalities. If this fails, investigate the data pipeline.
+            assert len(item) == len(coord), f"Alignment Error at index {index}: tokens({len(item)}) != coords({len(coord)})"
+            assert len(item) == self.node_feat[index].shape[0], f"Alignment Error at index {index}: tokens({len(item)}) != node_feat({self.node_feat[index].shape[0]})"
+            
             # don't allow empty sequence
             assert sz > 0
             # decide elements to mask
@@ -174,22 +179,12 @@ class MaskPointsDataset(BaseWrapperDataset):
 
             # Handle 2D features
             n_atom = len(mask)
-            
             masked_node_feat = self.node_feat[index].clone()
             masked_in_degree = self.in_degree[index].clone()
             updated_edge_input = self.edge_input[index].clone()
             updated_spatial_pos = self.spatial_pos[index].clone()
             spatial_pos_copy = self.spatial_pos[index].clone()
 
-            if len(mask) != masked_node_feat.shape[0]:
-                print('unmatch')
-                print(index)
-                masked_node_feat = masked_node_feat[:n_atom,:]
-                masked_in_degree = masked_in_degree[:n_atom]
-                updated_edge_input = updated_edge_input[:n_atom,:n_atom,:]
-                updated_spatial_pos = updated_spatial_pos[:n_atom,:n_atom]
-                spatial_pos_copy = spatial_pos_copy[:n_atom,:n_atom]
-                
             masked_node_feat[mask] = 0
             masked_in_degree[mask] = 0
        
@@ -328,12 +323,7 @@ class MaskPointsDataset3D(BaseWrapperDataset):
         leave_unmasked_prob: float = 0.1,
         random_token_prob: float = 0.1,
     ):
-        assert 0.0 < mask_prob < 1.0
-        assert 0.0 <= random_token_prob <= 1.0
-        assert 0.0 <= leave_unmasked_prob <= 1.0
-        assert random_token_prob + leave_unmasked_prob <= 1.0
-
-        self.dataset = dataset
+        super().__init__(dataset)
         self.coord_dataset = coord_dataset
         self.vocab = vocab
         self.pad_idx = pad_idx
@@ -344,13 +334,13 @@ class MaskPointsDataset3D(BaseWrapperDataset):
         self.mask_prob = mask_prob
         self.leave_unmasked_prob = leave_unmasked_prob
         self.random_token_prob = random_token_prob
+        self._cache = {}
 
         if random_token_prob > 0.0:
             weights = np.ones(len(self.vocab))
             weights[vocab.special_index()] = 0
             self.weights = weights / weights.sum()
 
-        self.epoch = None
         if self.noise_type == "trunc_normal":
             self.noise_f = lambda num_mask: np.clip(
                 np.random.randn(num_mask, 3) * self.noise,
@@ -369,18 +359,38 @@ class MaskPointsDataset3D(BaseWrapperDataset):
     def set_epoch(self, epoch, **unused):
         super().set_epoch(epoch)
         self.coord_dataset.set_epoch(epoch)
-        self.dataset.set_epoch(epoch)
-        self.epoch = epoch
+        self._cache = {}
 
     def __getitem__(self, index: int):
-        return self.__getitem_cached__(self.epoch, index)
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            # Return a DEEP copy to prevent downstream poisoning of the cache
+            return copy.deepcopy(self._cache[cache_key])
+        res = self.__getitem_cached__(self.epoch, index)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
 
-    @lru_cache(maxsize=16)
     def __getitem_cached__(self, epoch: int, index: int):
         ret = {}
         with data_utils.numpy_seed(self.seed, epoch, index):
-            item = self.dataset[index]
+            # ROOT CAVEAT: In Stage 2b, multiple wrappers (TokenizeDataset, KeyDataset)
+            # share the same underlying CroppingDataset. To guarantee alignment,
+            # we must extract from the SAME dictionary object in one go.
+            
+            # 1. Fetch from coord_dataset (which is KeyDataset wrapping NormalizeDataset)
+            # This will populate the NormalizeDataset cache for this (index, epoch)
             coord = self.coord_dataset[index]
+            
+            # 2. Fetch tokens from self.dataset (TokenizeDataset wrapping KeyDataset wrapping NormalizeDataset)
+            # This MUST hit the cache and return the exact same alignment.
+            item = self.dataset[index]
+            
+            # Strict safety check
+            if len(item) != len(coord):
+                # If they are still mismatched, it means the instance cache failed or was bypassed.
+                # Force a re-fetch from the rawest possible source to debug.
+                raise AssertionError(f"ALIGNMENT BROKEN at index {index}: tokens({len(item)}) != coords({len(coord)}). This is a pipeline sync bug.")
+
             sz = len(item)
             assert sz > 0
             

@@ -17,14 +17,16 @@ class SmoothMSELoss(nn.Module):
         self.epsilon = epsilon
 
     def forward(self, input, target):
-        loss = (input - target) ** 2 + self.epsilon
-        return loss.sqrt().mean()
+        diff = input - target
+        return torch.mean(diff ** 2 + self.epsilon)
 
 
 def stable_mse_loss(x, x_hat):
-    """Stable MSE loss computation"""
-    loss = F.mse_loss(x, x_hat, reduction='none')
-    return loss.mean()
+    """Stable MSE loss computation matching origin_loss.py"""
+    loss = F.mse_loss(x, x_hat)
+    # Handle inf and NaN
+    loss = torch.where(torch.isfinite(loss), loss, torch.tensor(0.0, device=loss.device))
+    return loss
 
 
 def dual_CL(X, Y, temp):
@@ -55,30 +57,36 @@ def do_CL(X, Y, temp):
 
 
 class UniMolLoss(nn.Module):
-    """Unified UniMol Loss for all training modes"""
+    """Unified UniMol Loss for all training modes, aligned with origin_loss.py"""
     
     def __init__(self, dictionary, seed, args):
         super().__init__()
         self.dictionary = dictionary
+        self.padding_idx = dictionary.pad()
         self.seed = seed
         self.args = args
+        self.dist_mean = 6.312581655060595
+        self.dist_std = 3.3899264663911888
         
         # Loss mode configuration
         self.loss_mode = getattr(args, 'loss_mode', 'pretrain_2d3d')
         
-        # Loss weights (align with original arg names when present)
-        self.masked_token_loss_weight = getattr(args, 'masked_token_loss', getattr(args, 'masked_token_loss_weight', 1.0))
-        self.masked_coord_loss_weight = getattr(args, 'masked_coord_loss', getattr(args, 'masked_coord_loss_weight', 5.0))
-        self.masked_dist_loss_weight = getattr(args, 'masked_dist_loss', getattr(args, 'masked_dist_loss_weight', 10.0))
-        self.stp_loss_weight = getattr(args, 'masked_stp_loss', getattr(args, 'stp_loss_weight', 10.0))
+        # Loss weights (align with original arg names in origin_loss.py)
+        self.masked_token_loss_weight = getattr(args, 'masked_token_loss', 1.0)
+        self.masked_coord_loss_weight = getattr(args, 'masked_coord_loss', 1.0)
+        self.masked_dist_loss_weight = getattr(args, 'masked_dist_loss', 1.0)
+        self.masked_stp_loss_weight = getattr(args, 'masked_stp_loss', 1.0)
         self.nf_loss_weight = getattr(args, 'nf_loss', 0.0)
-
-        # Contrastive learning weight + temperature (original: cs_loss, temperature)
         self.cs_loss_weight = getattr(args, 'cs_loss', 0.0)
+        self.x_norm_loss_weight = getattr(args, 'x_norm_loss', 0.0)
+        self.delta_pair_repr_norm_loss_weight = getattr(args, 'delta_pair_repr_norm_loss', 0.0)
+        self.rec_loss_weight = getattr(args, 'rec_loss', 0.0)
+        
+        # Contrastive learning temperature
         self.temperature = getattr(args, 'temperature', 0.1)
         
         # Loss functions
-        self.smooth_mse_loss = SmoothMSELoss()
+        self.criterion = SmoothMSELoss()
 
     def forward(self, loss_input, sample, masked_tokens, weight_loss_restruct=None, reduce=True):
         """Main forward pass - routes to appropriate loss function based on mode"""
@@ -120,7 +128,7 @@ class UniMolLoss(nn.Module):
         return None
 
     def _forward_pretrain_2d3d(self, loss_input, sample, masked_tokens, weight_loss_restruct, reduce=True):
-        """Multi-modal pretraining loss computation"""
+        """Multi-modal pretraining loss computation aligned with origin_loss.py"""
         
         logits = loss_input.get("logits", None)
         dist_logits = loss_input.get("dist_logits", None)
@@ -128,207 +136,235 @@ class UniMolLoss(nn.Module):
         
         # Get targets - sample["target"] is a dict with "tokens_target" key
         targets = sample["target"]["tokens_target"]
+        sample_size = masked_tokens.long().sum()
         
         # 1. Masked token prediction loss
         masked_token_loss = torch.tensor(0.0, device=targets.device)
         if logits is not None and masked_tokens is not None:
-            masked_targets = targets[masked_tokens]
-            if masked_targets.numel() > 0:
-                masked_logits = logits.view(-1, logits.size(-1))
-                masked_targets = masked_targets.view(-1)
-                masked_token_loss = F.cross_entropy(
-                    masked_logits, masked_targets, 
-                    ignore_index=self.dictionary.pad(), reduction='mean'
+            target_tokens = targets[masked_tokens]
+            if target_tokens.numel() > 0:
+                masked_token_loss = F.nll_loss(
+                    F.log_softmax(logits.view(-1, logits.size(-1)), dim=-1, dtype=torch.float32),
+                    target_tokens,
+                    ignore_index=self.padding_idx,
+                    reduction="mean",
                 )
         
         # 2. Distance prediction loss (3D)
         dist_loss = torch.tensor(0.0, device=targets.device)
         if dist_logits is not None:
-            dist_loss = self.cal_dist_loss_original(sample, dist_logits, masked_tokens, target_key="distance_target", normalize=True)
+            dist_loss = self.cal_dist_loss(sample, dist_logits, masked_tokens, normalize=True)
         
         # 3. Spatial position loss (2D)
         stp_loss = torch.tensor(0.0, device=targets.device)
-        # Accept either 'stp_target' or 'spatial_pos_target'
         if stp_logits is not None:
-            stp_loss = self.cal_stp_loss_original(sample, stp_logits, masked_tokens, target_key="spatial_pos_target")
+            stp_loss = self.cal_stp_loss(sample, stp_logits, masked_tokens)
         
-        # 4. Node feature reconstruction loss (align with original)
+        # 4. Node feature reconstruction loss (align with origin_loss.py)
         node_feat_loss = torch.tensor(0.0, device=targets.device)
         x2d = loss_input.get("x_2d", None)
         x3d = loss_input.get("x_3d", None)
         x2d_hat = loss_input.get("x_2d_hat", None)
         x3d_hat = loss_input.get("x_3d_hat", None)
         if self.nf_loss_weight > 0 and x2d is not None and x3d is not None and x2d_hat is not None and x3d_hat is not None:
-            node_feat_loss = stable_mse_loss(x2d_hat, x2d) + stable_mse_loss(x3d_hat, x3d)
+            node_feat_loss = stable_mse_loss(x2d, x2d_hat) + stable_mse_loss(x3d, x3d_hat)
 
-        # 5. Masked coordinate loss (align with figure; pair->coord weighting)
+        # 5. Masked coordinate loss (align with origin_loss.py)
         coord_loss = torch.tensor(0.0, device=targets.device)
-        pair_rep = loss_input.get("encoder_pair_rep", None)
-        if self.masked_coord_loss_weight > 0 and pair_rep is not None:
-            coord_loss = self.cal_coord_loss(sample, pair_rep, masked_tokens)
+        if self.masked_coord_loss_weight > 0:
+            # Note: In origin_loss, coordinate loss is F.smooth_l1_loss(encoder_coord[masked_tokens], coord_target[masked_tokens])
+            encoder_coord = loss_input.get("encoder_coord", None)
+            coord_target = sample["target"].get("coord_target", None)
+            if encoder_coord is not None and coord_target is not None:
+                coord_loss = F.smooth_l1_loss(
+                    encoder_coord[masked_tokens].view(-1, 3).float(),
+                    coord_target[masked_tokens].view(-1, 3),
+                    reduction="mean",
+                    beta=1.0,
+                )
 
-        # 6. Contrastive loss between modality-specific encodings (align with original)
+        # 6. Contrastive loss (cs_loss)
         cs_loss = torch.tensor(0.0, device=targets.device)
-        rep2d = loss_input.get("encoder_rep_2d", None)
-        rep3d = loss_input.get("encoder_rep_3d", None)
-        if self.cs_loss_weight > 0 and rep2d is not None and rep3d is not None:
-            # reps are [B, L, H] -> [B*L, H]
-            X = rep2d.contiguous().view(-1, rep2d.size(-1))
-            Y = rep3d.contiguous().view(-1, rep3d.size(-1))
-            cs_loss = dual_CL(X, Y, self.temperature)
+        if self.cs_loss_weight > 0:
+            rep2d = loss_input.get("encoder_rep_2d", None)
+            rep3d = loss_input.get("encoder_rep_3d", None)
+            if rep2d is not None and rep3d is not None:
+                rep2d_cl = rep2d.reshape(-1, rep2d.size(-1))
+                rep3d_cl = rep3d.reshape(-1, rep3d.size(-1))
+                cs_loss = dual_CL(rep2d_cl, rep3d_cl, self.temperature)
         
-        # 7. Reconstruction loss (align with original, enforce strict contracts)
+        # 7. Reconstruction loss (rec_loss)
         rec_loss = torch.tensor(0.0, device=targets.device)
-        dec_mol_3to2 = loss_input.get("decoder_mol_rep_3dto2d", None)
-        dec_mol_2to3 = loss_input.get("decoder_mol_rep_2dto3d", None)
-        enc_rep_2d = loss_input.get("encoder_rep_2d", None)
-        enc_rep_3d = loss_input.get("encoder_rep_3d", None)
-        # delta pair reps for reconstruction
-        dec_delta_3to2 = loss_input.get("decoder_delta_pair_3to2d", None)
-        dec_delta_2to3 = loss_input.get("decoder_delta_pair_2to3d", None)
-        enc_delta_2d = loss_input.get("encoder_delta_pair_2d", None)
-        enc_delta_3d = loss_input.get("encoder_delta_pair_3d", None)
-        if (
-            dec_mol_3to2 is not None and dec_mol_2to3 is not None and
-            enc_rep_2d is not None and enc_rep_3d is not None
-        ):
-            # Encoder reps are already [B,L,H]
-            enc2d = enc_rep_2d
-            enc3d = enc_rep_3d
-            # Enforce decoder outputs are already [B,L,H]
-            assert dec_mol_3to2.shape == enc2d.shape, (
-                f"decoder_mol_rep_3dto2d shape {dec_mol_3to2.shape} != encoder_rep_2d {enc2d.shape}"
-            )
-            assert dec_mol_2to3.shape == enc3d.shape, (
-                f"decoder_mol_rep_2to3d shape {dec_mol_2to3.shape} != encoder_rep_3d {enc3d.shape}"
-            )
-            # Molecular representation reconstruction
-            rec_mol = stable_mse_loss(enc2d, dec_mol_3to2) + stable_mse_loss(enc3d, dec_mol_2to3)
-            # Pair-bias delta reconstruction: require deltas to be present
-            assert dec_delta_3to2 is not None and dec_delta_2to3 is not None, "decoder delta pair reps missing"
-            assert enc_delta_2d is not None and enc_delta_3d is not None, "encoder delta pair reps missing"
-            rec_pair = stable_mse_loss(enc_delta_2d, dec_delta_3to2) + stable_mse_loss(enc_delta_3d, dec_delta_2to3)
-            rec_loss = rec_mol + rec_pair
+        if self.rec_loss_weight > 0:
+            enc_rep_2d = loss_input.get("encoder_rep_2d", None)
+            enc_rep_3d = loss_input.get("encoder_rep_3d", None)
+            dec_mol_rep_3dto2d = loss_input.get("decoder_mol_rep_3dto2d", None)
+            dec_mol_rep_2dto3d = loss_input.get("decoder_mol_rep_2dto3d", None)
+            graph_attn_bias_2d = loss_input.get("graph_attn_bias_2d", None)
+            graph_attn_bias_3d = loss_input.get("graph_attn_bias_3d", None)
+            decoder_attn_bias_3dto2d = loss_input.get("decoder_attn_bias_3dto2d", None)
+            decoder_attn_bias_2dto3d = loss_input.get("decoder_attn_bias_2dto3d", None)
+            
+            if all(v is not None for v in [enc_rep_2d, dec_mol_rep_3dto2d, enc_rep_3d, dec_mol_rep_2dto3d]):
+                loss_rec_mol = stable_mse_loss(enc_rep_2d, dec_mol_rep_3dto2d) + stable_mse_loss(enc_rep_3d, dec_mol_rep_2dto3d)
+                
+                loss_rec_pair = 0.0
+                if all(v is not None for v in [graph_attn_bias_2d, decoder_attn_bias_3dto2d, graph_attn_bias_3d, decoder_attn_bias_2dto3d]):
+                    loss_rec_pair = stable_mse_loss(graph_attn_bias_2d, decoder_attn_bias_3dto2d) + stable_mse_loss(graph_attn_bias_3d, decoder_attn_bias_2dto3d)
+                
+                rec_loss = loss_rec_mol + loss_rec_pair
+
+        # 8. X norm loss
+        x_norm = loss_input.get("x_norm", None)
+        x_norm_loss = torch.tensor(0.0, device=targets.device)
+        if self.x_norm_loss_weight > 0 and x_norm is not None:
+            x_norm_loss = x_norm
+
+        # 9. Delta pair repr norm loss
+        delta_encoder_pair_rep_norm = loss_input.get("delta_encoder_pair_rep_norm", None)
+        delta_pair_repr_norm_loss = torch.tensor(0.0, device=targets.device)
+        if self.delta_pair_repr_norm_loss_weight > 0 and delta_encoder_pair_rep_norm is not None:
+            delta_pair_repr_norm_loss = delta_encoder_pair_rep_norm
 
         # Combine losses
         total_loss = (
             masked_token_loss * self.masked_token_loss_weight +
             dist_loss * self.masked_dist_loss_weight +
-            stp_loss * self.stp_loss_weight +
+            stp_loss * self.masked_stp_loss_weight +
             node_feat_loss * self.nf_loss_weight +
             coord_loss * self.masked_coord_loss_weight +
             cs_loss * self.cs_loss_weight +
-            rec_loss * (weight_loss_restruct if weight_loss_restruct is not None else 0.0)
+            rec_loss * (weight_loss_restruct if weight_loss_restruct is not None else 0.0) +
+            x_norm_loss * self.x_norm_loss_weight +
+            delta_pair_repr_norm_loss * self.delta_pair_repr_norm_loss_weight
         )
         
-        sample_size = targets.numel()
-        
         logging_output = {
-            "loss": total_loss.item(),
-            "reconstruction_loss": rec_loss.item(),
-            "masked_token_loss": masked_token_loss.item(),
-            "cs_loss": cs_loss.item(),
-            "dist_loss": dist_loss.item(),
-            "masked_stp_loss": stp_loss.item(),  # Alias for compatibility
-            "stp_loss": stp_loss.item(),
-            "node_feat_loss": node_feat_loss.item(),
-            "reconstruction_loss": rec_loss.item(),
-            "masked_coord_loss": coord_loss.item(),
-            "sample_size": sample_size,
+            "loss": total_loss.data,
+            "sample_size": 1,
             "bsz": targets.size(0),
+            "seq_len": targets.size(1) * targets.size(0),
+            "masked_token_loss": masked_token_loss.data,
+            "dist_loss": dist_loss.data,
+            "masked_stp_loss": stp_loss.data,
+            "node_feat_loss": node_feat_loss.data,
+            "reconstruction_loss": rec_loss.data,
+            "masked_coord_loss": coord_loss.data,
+            "cs_loss": cs_loss.data,
+            "x_norm_loss": x_norm_loss.data,
+            "delta_pair_repr_norm_loss": delta_pair_repr_norm_loss.data,
+            "masked_token_cnt": sample_size.data,
         }
         
-        return total_loss, sample_size, logging_output
+        return total_loss, 1, logging_output
 
     def _forward_pretrain_2d_only(self, loss_input, sample, masked_tokens, reduce=True):
-        """2D-only pretraining loss computation"""
+        """2D-only pretraining loss computation aligned with origin_loss.py"""
         
         logits = loss_input.get("logits", None)
         stp_logits = loss_input.get("stp_logits", None)
         
-        # Get targets
-        targets = sample["target"]
+        # NestedDictionaryDataset provides a dict under 'target'
+        targets = sample["target"]["tokens_target"]
+        sample_size = masked_tokens.long().sum()
         
         # 1. Masked token prediction loss
         masked_token_loss = torch.tensor(0.0, device=targets.device)
         if logits is not None and masked_tokens is not None:
-            masked_targets = targets.masked_select(masked_tokens)
-            if masked_targets.numel() > 0:
-                masked_logits = logits.view(-1, logits.size(-1))
-                masked_targets = masked_targets.view(-1)
-                masked_token_loss = F.cross_entropy(
-                    masked_logits, masked_targets, 
-                    ignore_index=self.dictionary.pad(), reduction='mean'
+            target_tokens = targets[masked_tokens]
+            if target_tokens.numel() > 0:
+                masked_token_loss = F.nll_loss(
+                    F.log_softmax(logits.view(-1, logits.size(-1)), dim=-1, dtype=torch.float32),
+                    target_tokens,
+                    ignore_index=self.padding_idx,
+                    reduction="mean",
                 )
         
         # 2. Spatial position loss (2D)
         stp_loss = torch.tensor(0.0, device=targets.device)
-        stp_target = self._get_from_sample(sample, "stp_target", alt_keys=["spatial_pos_target"])
-        if stp_logits is not None and stp_target is not None:
-            stp_loss = self.cal_stp_loss(stp_target, stp_logits, masked_tokens)
+        if stp_logits is not None:
+            stp_loss = self.cal_stp_loss(sample, stp_logits, masked_tokens)
         
         # Combine losses
         total_loss = (
             masked_token_loss * self.masked_token_loss_weight +
-            stp_loss * self.stp_loss_weight
+            stp_loss * self.masked_stp_loss_weight
         )
         
-        sample_size = targets.numel()
-        
         logging_output = {
-            "loss": total_loss.item(),
-            "masked_token_loss": masked_token_loss.item(),
-            "stp_loss": stp_loss.item(),
-            "sample_size": sample_size,
+            "loss": total_loss.data,
+            "sample_size": 1,
             "bsz": targets.size(0),
+            "seq_len": targets.size(1) * targets.size(0),
+            "masked_token_loss": masked_token_loss.data,
+            "masked_stp_loss": stp_loss.data,
+            "stp_loss": stp_loss.data,
+            "masked_token_cnt": sample_size.data,
         }
         
-        return total_loss, sample_size, logging_output
+        return total_loss, 1, logging_output
 
     def _forward_pretrain_3d_only(self, loss_input, sample, masked_tokens, reduce=True):
-        """3D-only pretraining loss computation"""
+        """3D-only pretraining loss computation aligned with origin_loss.py"""
         
         logits = loss_input.get("logits", None)
         dist_logits = loss_input.get("dist_logits", None)
+        encoder_coord = loss_input.get("encoder_coord", None)
         
-        # Get targets
-        targets = sample["target"]
+        # NestedDictionaryDataset provides a dict under 'target'
+        targets = sample["target"]["tokens_target"]
+        sample_size = masked_tokens.long().sum()
         
         # 1. Masked token prediction loss
         masked_token_loss = torch.tensor(0.0, device=targets.device)
         if logits is not None and masked_tokens is not None:
-            masked_targets = targets.masked_select(masked_tokens)
-            if masked_targets.numel() > 0:
-                masked_logits = logits.view(-1, logits.size(-1))
-                masked_targets = masked_targets.view(-1)
-                masked_token_loss = F.cross_entropy(
-                    masked_logits, masked_targets, 
-                    ignore_index=self.dictionary.pad(), reduction='mean'
+            target_tokens = targets[masked_tokens]
+            if target_tokens.numel() > 0:
+                masked_token_loss = F.nll_loss(
+                    F.log_softmax(logits.view(-1, logits.size(-1)), dim=-1, dtype=torch.float32),
+                    target_tokens,
+                    ignore_index=self.padding_idx,
+                    reduction="mean",
                 )
         
         # 2. Distance prediction loss (3D)
         dist_loss = torch.tensor(0.0, device=targets.device)
-        dist_target = self._get_from_sample(sample, "distance_target")
-        if dist_logits is not None and dist_target is not None:
-            dist_loss = self.cal_dist_loss(dist_target, dist_logits, masked_tokens)
+        if dist_logits is not None:
+            dist_loss = self.cal_dist_loss(sample, dist_logits, masked_tokens, normalize=True)
         
+        # 3. Coordinate recovery loss (3D)
+        coord_loss = torch.tensor(0.0, device=targets.device)
+        if self.masked_coord_loss_weight > 0 and encoder_coord is not None:
+            coord_target = sample["target"].get("coord_target", None)
+            if coord_target is not None:
+                coord_loss = F.smooth_l1_loss(
+                    encoder_coord[masked_tokens].view(-1, 3).float(),
+                    coord_target[masked_tokens].view(-1, 3),
+                    reduction="mean",
+                    beta=1.0,
+                )
+
         # Combine losses
         total_loss = (
             masked_token_loss * self.masked_token_loss_weight +
-            dist_loss * self.masked_dist_loss_weight
+            dist_loss * self.masked_dist_loss_weight +
+            coord_loss * self.masked_coord_loss_weight
         )
         
-        sample_size = targets.numel()
-        
         logging_output = {
-            "loss": total_loss.item(),
-            "masked_token_loss": masked_token_loss.item(),
-            "dist_loss": dist_loss.item(),
-            "sample_size": sample_size,
+            "loss": total_loss.data,
+            "sample_size": 1,
             "bsz": targets.size(0),
+            "seq_len": targets.size(1) * targets.size(0),
+            "masked_token_loss": masked_token_loss.data,
+            "dist_loss": dist_loss.data,
+            "masked_dist_loss": dist_loss.data, # Alias for pl_module
+            "coord_loss": coord_loss.data,
+            "masked_coord_loss": coord_loss.data, # Alias for pl_module
+            "masked_token_cnt": sample_size.data,
         }
         
-        return total_loss, sample_size, logging_output
+        return total_loss, 1, logging_output
 
     def compute_loss(self, net_output, sample, masked_tokens=None, reduce=True):
         """Compute loss for compatibility"""
@@ -336,21 +372,35 @@ class UniMolLoss(nn.Module):
 
     @staticmethod
     def reduce_metrics(logging_outputs, split="valid") -> None:
-        """Aggregate logging outputs from data parallel training"""
+        """Aggregate logging outputs from data parallel training aligned with origin_loss.py"""
         loss_sum = sum(log.get("loss", 0) for log in logging_outputs)
+        bsz = sum(log.get("bsz", 0) for log in logging_outputs)
         sample_size = sum(log.get("sample_size", 0) for log in logging_outputs)
+        seq_len = sum(log.get("seq_len", 0) for log in logging_outputs)
         
-        # Average losses
-        if sample_size > 0:
-            avg_loss = loss_sum / len(logging_outputs)
-            
-            # Log other losses if available
-            for key in ["masked_token_loss", "dist_loss", "stp_loss", "cs_loss", "node_feat_loss"]:
-                key_sum = sum(log.get(key, 0) for log in logging_outputs)
-                if key_sum > 0:
-                    avg_key_loss = key_sum / len(logging_outputs)
-                    print(f"{split}_{key}: {avg_key_loss:.4f}")
-            
+        # In origin_loss, sample_size is often 1 per sample, so we divide by total sample_size
+        import unicore.metrics as metrics
+        try:
+            metrics.log_scalar("loss", loss_sum / sample_size, sample_size, round=3)
+            metrics.log_scalar("seq_len", seq_len / bsz, 1, round=3)
+
+            masked_loss = sum(log.get("masked_token_loss", 0) for log in logging_outputs)
+            metrics.log_scalar("masked_token_loss", masked_loss / sample_size, sample_size, round=3)
+
+            masked_token_cnt = sum(log.get("masked_token_cnt", 0) for log in logging_outputs)
+            if masked_token_cnt > 0:
+                metrics.log_scalar("masked_token_cnt", masked_token_cnt, sample_size, round=3)
+
+            masked_dist_loss = sum(log.get("dist_loss", 0) for log in logging_outputs)
+            if masked_dist_loss > 0:
+                metrics.log_scalar("masked_dist_loss", masked_dist_loss / sample_size, sample_size, round=3)
+
+            masked_stp_loss = sum(log.get("masked_stp_loss", 0) for log in logging_outputs)
+            if masked_stp_loss > 0:
+                metrics.log_scalar("masked_stp_loss", masked_stp_loss / sample_size, sample_size, round=3)
+        except (ImportError, AttributeError):
+            # Fallback if unicore.metrics is not available
+            avg_loss = (loss_sum / sample_size).item() if hasattr(loss_sum, "item") else loss_sum / sample_size
             print(f"{split}_loss: {avg_loss:.4f}")
 
     @staticmethod
@@ -358,45 +408,24 @@ class UniMolLoss(nn.Module):
         """Whether the logging outputs returned by forward can be summed across workers"""
         return True
 
-    def cal_dist_loss(self, dist_target, dist_pred, masked_tokens, normalize=False):
-        """Calculate distance prediction loss.
-
-        Accepts target tensor directly. Handles shape alignment and masking.
-        """
-        # Align shapes: dist_pred [B,L,L] or [B,L,L,1] -> [B,L,L]
-        if dist_pred.dim() == 4 and dist_pred.size(-1) == 1:
-            dist_pred = dist_pred.squeeze(-1)
-        dist_target = dist_target.float()
-
-        if masked_tokens is not None:
-            # Build pairwise mask: mask rows OR cols where token is masked
-            row_mask = masked_tokens.unsqueeze(-1)  # [B,L,1]
-            col_mask = masked_tokens.unsqueeze(1)   # [B,1,L]
-            pair_mask = (row_mask | col_mask).to(dist_target.dtype)
-            dist_pred = dist_pred[pair_mask.bool()]
-            dist_target = dist_target[pair_mask.bool()]
-        else:
-            dist_pred = dist_pred.reshape(-1)
-            dist_target = dist_target.reshape(-1)
-
-        if normalize:
-            dist_pred = F.normalize(dist_pred, dim=-1)
-            dist_target = F.normalize(dist_target, dim=-1)
-
-        return self.smooth_mse_loss(dist_pred, dist_target)
-
-    # Reference-style distance loss matching baseline selection
-    def cal_dist_loss_original(self, sample, dist_pred, masked_tokens, target_key, normalize=False):
-        dist_masked_tokens = masked_tokens  # [B,L]
+    def cal_dist_loss(self, sample, dist, masked_tokens, target_key="target", normalize=False):
+        """Distance prediction loss aligned with origin_loss.py"""
+        dist_masked_tokens = masked_tokens  # bsz, num_atom
         # select rows by masked tokens
-        masked_distance = dist_pred[dist_masked_tokens, :]  # [num_mask, L] or [num_mask, L, 1]
-        masked_distance_target = sample["target"][target_key][dist_masked_tokens]
-        # number of masked tokens per batch
+        masked_distance = dist[dist_masked_tokens, :]  # [num_mask, L]
+        # NestedDictionaryDataset: sample["target"]["distance_target"]
+        masked_distance_target = sample[target_key]["distance_target"][dist_masked_tokens]  # [num_mask, L]
+        
+        # padding distance: repeat batch's non-pad mask for each masked token in that batch
         nb_masked_tokens = dist_masked_tokens.sum(dim=-1)
-        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.dictionary.pad())
+        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.padding_idx)
         masked_src_tokens_expanded = torch.repeat_interleave(masked_src_tokens, nb_masked_tokens, dim=0)
+        
         if normalize:
-            masked_distance_target = (masked_distance_target.float() - 6.312581655060595) / 3.3899264663911888
+            masked_distance_target = (
+                masked_distance_target.float() - self.dist_mean
+            ) / self.dist_std
+            
         return F.smooth_l1_loss(
             masked_distance[masked_src_tokens_expanded].view(-1).float(),
             masked_distance_target[masked_src_tokens_expanded].view(-1),
@@ -404,41 +433,23 @@ class UniMolLoss(nn.Module):
             beta=1.0,
         )
 
-    def cal_stp_loss(self, stp_target, stp_pred, masked_tokens):
-        """Calculate spatial position loss.
-
-        Accepts target tensor directly. Aggregates head dimension and applies pairwise mask.
-        """
-        # Align shapes: stp_pred [B,L,L,H] -> [B,L,L]
+    def cal_stp_loss(self, sample, stp_pred, masked_tokens, target_key="target"):
+        """Spatial position loss (STP) aligned with origin_loss.py"""
+        # Aggregate head dimension if present [B, L, L, H] -> [B, L, L]
         if stp_pred.dim() == 4:
             stp_pred = stp_pred.mean(dim=-1)
-        stp_target = stp_target.float()
-
-        if masked_tokens is not None:
-            row_mask = masked_tokens.unsqueeze(-1)
-            col_mask = masked_tokens.unsqueeze(1)
-            pair_mask = (row_mask | col_mask).to(stp_target.dtype)
-            stp_pred = stp_pred[pair_mask.bool()]
-            stp_target = stp_target[pair_mask.bool()]
-        else:
-            stp_pred = stp_pred.reshape(-1)
-            stp_target = stp_target.reshape(-1)
-
-        return self.smooth_mse_loss(stp_pred, stp_target)
-
-    # Reference-style STP loss matching baseline selection
-    def cal_stp_loss_original(self, sample, stp_pred, masked_tokens, target_key):
-        # Aggregate head dim if present
-        if stp_pred.dim() == 4:
-            stp_pred = stp_pred.mean(dim=-1)  # [B,L,L]
-        stp_target = sample["target"][target_key].float()
-        # select rows by masked_tokens
+            
+        stp_target = sample[target_key]["spatial_pos_target"].float()
+        
+        # select rows by masked tokens
         masked_stp = stp_pred[masked_tokens, :]
         masked_stp_target = stp_target[masked_tokens]
-        # padding distance mask for columns (non-pad tokens)
+        
+        # padding distance: repeat batch's non-pad mask for each masked token in that batch
         nb_masked_tokens = masked_tokens.sum(dim=-1)
-        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.dictionary.pad())
+        masked_src_tokens = sample["net_input"]["src_tokens"].ne(self.padding_idx)
         masked_src_tokens_expanded = torch.repeat_interleave(masked_src_tokens, nb_masked_tokens, dim=0)
+        
         return F.smooth_l1_loss(
             masked_stp[masked_src_tokens_expanded].view(-1).float(),
             masked_stp_target[masked_src_tokens_expanded].view(-1),

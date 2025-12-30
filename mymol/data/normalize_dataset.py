@@ -3,34 +3,45 @@
 # LICENSE file in the root directory of this source tree.
 
 import numpy as np
-from functools import lru_cache
+import copy
 from .pytorch_datasets import BaseWrapperDataset
-
 
 class NormalizeDataset(BaseWrapperDataset):
     def __init__(self, dataset, coordinates, normalize_coord=True):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.coordinates = coordinates
-        self.normalize_coord = normalize_coord  # normalize the coordinates.
-        self.set_epoch(None)
+        self.normalize_coord = normalize_coord
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        if hasattr(super(), 'set_epoch'):
-            super().set_epoch(epoch)
-        self.epoch = epoch
-
-    @lru_cache(maxsize=16)
-    def __cached_item__(self, index: int, epoch: int):
-        dd = self.dataset[index].copy()
-        coordinates = dd[self.coordinates]
-        # normalize
-        if self.normalize_coord:
-            coordinates = coordinates - coordinates.mean(axis=0)
-            dd[self.coordinates] = coordinates.astype(np.float32)
-        return dd
+        super().set_epoch(epoch)
+        self._cache = {} 
 
     def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            # Return a DEEP copy to prevent cache poisoning
+            return copy.deepcopy(self._cache[cache_key])
+        
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
+    def __cached_item__(self, index: int, epoch: int):
+        raw_data = self.dataset[index]
+        dd = {k: v for k, v in raw_data.items()}
+        
+        coordinates = dd[self.coordinates]
+        if not isinstance(coordinates, np.ndarray):
+            coordinates = np.array(coordinates)
+        else:
+            coordinates = coordinates.copy()
+            
+        if self.normalize_coord and coordinates.size > 0:
+            coordinates = coordinates - coordinates.mean(axis=0)
+            dd[self.coordinates] = coordinates.astype(np.float32)
+            
+        return dd
 
 
 class NormalizeDockingPoseDataset(BaseWrapperDataset):
@@ -41,30 +52,40 @@ class NormalizeDockingPoseDataset(BaseWrapperDataset):
         pocket_coordinates,
         center_coordinates="center_coordinates",
     ):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.coordinates = coordinates
         self.pocket_coordinates = pocket_coordinates
         self.center_coordinates = center_coordinates
-        self.set_epoch(None)
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        if hasattr(super(), 'set_epoch'):
-            super().set_epoch(epoch)
-        self.epoch = epoch
-
-    @lru_cache(maxsize=16)
-    def __cached_item__(self, index: int, epoch: int):
-        dd = self.dataset[index].copy()
-        coordinates = dd[self.coordinates]
-        pocket_coordinates = dd[self.pocket_coordinates]
-        # normalize coordinates and pocket coordinates ,align with pocket center coordinates
-        center_coordinates = pocket_coordinates.mean(axis=0)
-        coordinates = coordinates - center_coordinates
-        pocket_coordinates = pocket_coordinates - center_coordinates
-        dd[self.coordinates] = coordinates.astype(np.float32)
-        dd[self.pocket_coordinates] = pocket_coordinates.astype(np.float32)
-        dd[self.center_coordinates] = center_coordinates.astype(np.float32)
-        return dd
+        super().set_epoch(epoch)
+        self._cache = {}
 
     def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            return copy.deepcopy(self._cache[cache_key])
+        
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
+    def __cached_item__(self, index: int, epoch: int):
+        raw_data = self.dataset[index]
+        dd = {k: v for k, v in raw_data.items()}
+        
+        coordinates = np.array(dd[self.coordinates])
+        pocket_coordinates = np.array(dd[self.pocket_coordinates])
+        
+        # Normalize coordinates and pocket coordinates, align with pocket center
+        if pocket_coordinates.size > 0:
+            center_coordinates = pocket_coordinates.mean(axis=0)
+            coordinates = coordinates - center_coordinates
+            pocket_coordinates = pocket_coordinates - center_coordinates
+            
+            dd[self.coordinates] = coordinates.astype(np.float32)
+            dd[self.pocket_coordinates] = pocket_coordinates.astype(np.float32)
+            dd[self.center_coordinates] = center_coordinates.astype(np.float32)
+            
+        return dd

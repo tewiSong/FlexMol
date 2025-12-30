@@ -37,9 +37,9 @@ class WarmUpCoolDownScheduler(lr_scheduler._LRScheduler):
         else:
             return [base_lr * (self.cool_down_rate ** (self.last_epoch - self.warm_up_steps)) for base_lr in self.base_lrs]
 
-class MyLightningModule(pl.LightningModule):
+class LightningModule3D(pl.LightningModule):
     def __init__(self, model, loss_fn, train_dataset, val_dataset, dictionary, args):
-        super(MyLightningModule, self).__init__()
+        super().__init__()
         self.model = model
         self.loss_fn = loss_fn
         self.lr = args.lr
@@ -55,29 +55,36 @@ class MyLightningModule(pl.LightningModule):
         # self.loss_cs = args.cs_loss
         self.power = args.power
         self.end_learning_rate = 0.0000000001
-
-        self.num_batches = len(self.train_dataloader())
-        self.max_iters = self.num_batches * self.epochs
-
+        
+        # We will set these during the first call to configure_optimizers 
+        # to avoid calling train_dataloader() in __init__
+        self.max_iters = None 
 
     def forward(self, masked_tokens, **x):
         return self.model(**x['net_input'], encoder_masked_tokens=masked_tokens)
+
+    def on_train_epoch_start(self):
+        # Update epoch in all wrapped datasets to clear caches and update seeds
+        if hasattr(self.train_dataset, 'set_epoch'):
+            self.train_dataset.set_epoch(self.current_epoch)
+        if hasattr(self.val_dataset, 'set_epoch'):
+            self.val_dataset.set_epoch(self.current_epoch)
 
     def training_step(self, batch, batch_idx):
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         # outputs = self(**batch, masked_tokens)
         outputs = self(masked_tokens=masked_tokens, **batch)
         loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
-        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('masked_dist_loss', logging_output['masked_dist_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
-        self.log('masked_coord_loss', logging_output['masked_coord_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('train_loss', loss, on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('masked_dist_loss', logging_output['masked_dist_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
+        self.log('masked_coord_loss', logging_output['masked_coord_loss'], on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
         return loss
 
     def validation_step(self, batch, batch_idx):
         masked_tokens = batch['target']["tokens_target"].ne(self.dictionary.pad())
         outputs = self(masked_tokens=masked_tokens, **batch)
         val_loss, other_signal, logging_output = self.loss_fn(outputs, batch, masked_tokens)
-        self.log('val_loss', val_loss, on_step=True, on_epoch=True, prog_bar=True, logger=True)
+        self.log('val_loss', val_loss, on_step=True, on_epoch=True, prog_bar=True, logger=True, sync_dist=True)
 
     def configure_optimizers(self):
         # return Adam(self.parameters(), lr=self.lr)
@@ -86,6 +93,12 @@ class MyLightningModule(pl.LightningModule):
                       eps=1e-6,
                       weight_decay=0.0001,
                       lr=self.lr)
+        
+        if self.max_iters is None:
+            # Calculate max_iters here instead of __init__
+            num_batches = len(self.train_dataloader())
+            self.max_iters = num_batches * self.epochs
+            
         # scheduler = WarmUpCoolDownScheduler(optimizer, warm_up_steps=self.warm_up_steps, cool_down_rate=self.cool_down_rate)
         # return [optimizer], [scheduler]
         scheduler = PolynomialDecayLR(

@@ -7,76 +7,101 @@ from functools import lru_cache
 import logging
 from . import data_utils
 from .pytorch_datasets import BaseWrapperDataset
+import copy
 
 logger = logging.getLogger(__name__)
 
 
 class CroppingDataset(BaseWrapperDataset):
     def __init__(self, dataset, seed, atoms, coordinates, max_atoms=256):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.seed = seed
         self.atoms = atoms
         self.coordinates = coordinates
         self.max_atoms = max_atoms
-        self.set_epoch(None)
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        self.epoch = epoch 
+        super().set_epoch(epoch)
+        self._cache = {}  # Clear cache on epoch change
 
-    @lru_cache(maxsize=16)
+    def __getitem__(self, index: int):
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            # Return a DEEP copy to prevent cache poisoning
+            return copy.deepcopy(self._cache[cache_key])
+        
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
     def __cached_item__(self, index: int, epoch: int):
-        dd = self.dataset[index].copy()
-        atoms = dd[self.atoms]
-        coordinates = dd[self.coordinates]
+        # Fetch raw item from underlying dataset
+        raw_data = self.dataset[index]
         
-        # Handle case where coordinates is a list (from Add2DConformerDataset)
-        if isinstance(coordinates, list):
-            # If coordinates is a list, use the first element (3D coordinates)
-            # The list format is [3d_coords, 2d_coords] from data_augmentation
-            coordinates = coordinates[0] if len(coordinates) > 0 else coordinates
+        # ROOT CAUSE FIX: Reconstruct the dictionary to break all reference links
+        dd = {k: v for k, v in raw_data.items()}
         
-        # Ensure coordinates is a numpy array
-        if not isinstance(coordinates, np.ndarray):
-            coordinates = np.array(coordinates)
+        atoms = np.array(dd[self.atoms])
+        raw_coords = dd[self.coordinates]
         
+        # ROOT CAUSE FIX: Handle both list-of-conformers and stacked arrays
+        # Then sample ONE conformer using the provided seed/epoch/index
+        if isinstance(raw_coords, list):
+            num_conf = len(raw_coords)
+            with data_utils.numpy_seed(self.seed, epoch, index):
+                conf_idx = np.random.randint(num_conf)
+            coordinates = np.array(raw_coords[conf_idx])
+        elif isinstance(raw_coords, np.ndarray) and raw_coords.ndim == 3:
+            num_conf = raw_coords.shape[0]
+            with data_utils.numpy_seed(self.seed, epoch, index):
+                conf_idx = np.random.randint(num_conf)
+            coordinates = raw_coords[conf_idx]
+        else:
+            # Single conformer (array or other)
+            coordinates = np.array(raw_coords)
+            
+        # Root Cause Prevention: Guarantee alignment before cropping
+        assert len(atoms) == len(coordinates), f"Alignment Error BEFORE cropping at index {index}: atoms({len(atoms)}) != coords({len(coordinates)}). Original coords type/shape: {type(raw_coords)} / {getattr(raw_coords, 'shape', 'N/A')}"
+
         if self.max_atoms and len(atoms) > self.max_atoms:
             with data_utils.numpy_seed(self.seed, epoch, index):
-                index = np.random.choice(len(atoms), self.max_atoms, replace=False)
-                atoms = np.array(atoms)[index]
-                coordinates = coordinates[index]
+                # Critical: Use a different name for indices to avoid shadowing 'index' arg
+                sel_idx = np.random.choice(len(atoms), self.max_atoms, replace=False)
+                atoms = atoms[sel_idx]
+                coordinates = coordinates[sel_idx]
+                
         dd[self.atoms] = atoms
         dd[self.coordinates] = coordinates.astype(np.float32)
         return dd
 
-    def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
-
 class CroppingDataset2D(BaseWrapperDataset):
     def __init__(self, dataset, seed, atoms, max_atoms=256):
-        self.dataset = dataset
+        super().__init__(dataset)
         self.seed = seed
         self.atoms = atoms
-        # self.coordinates = coordinates
         self.max_atoms = max_atoms
-        self.set_epoch(None)
+        self._cache = {}
 
     def set_epoch(self, epoch, **unused):
-        self.epoch = epoch  
+        super().set_epoch(epoch)
+        self._cache = {}
 
-    @lru_cache(maxsize=16)
+    def __getitem__(self, index: int):
+        cache_key = (index, self.epoch)
+        if cache_key in self._cache:
+            return copy.deepcopy(self._cache[cache_key])
+        
+        res = self.__cached_item__(index, self.epoch)
+        self._cache[cache_key] = res
+        return copy.deepcopy(res)
+
     def __cached_item__(self, index: int, epoch: int):
         dd = self.dataset[index].copy()
         atoms = dd[self.atoms]
-        # coordinates = dd[self.coordinates]
         if self.max_atoms and len(atoms) > self.max_atoms:
             with data_utils.numpy_seed(self.seed, epoch, index):
-                index = np.random.choice(len(atoms), self.max_atoms, replace=False)
-                atoms = np.array(atoms)[index]
-                # coordinates = coordinates[index]
+                sel_idx = np.random.choice(len(atoms), self.max_atoms, replace=False)
+                atoms = np.array(atoms)[sel_idx]
         dd[self.atoms] = atoms
-        # dd[self.coordinates] = coordinates.astype(np.float32)
         return dd
-
-    def __getitem__(self, index: int):
-        return self.__cached_item__(index, self.epoch)
-

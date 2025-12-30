@@ -27,28 +27,32 @@ class TTADataset(BaseWrapperDataset):
     def __cached_item__(self, index: int, epoch: int):
         smi_idx = index // self.conf_size
         coord_idx = index % self.conf_size
-        # print(self.conf_size)
-        # print(smi_idx)
-        # print(coord_idx)
-        # print(self.dataset[smi_idx][self.coordinates])
+
         atoms = np.array(self.dataset[smi_idx][self.atoms])
         coordinates = np.array(self.dataset[smi_idx][self.coordinates][coord_idx])
-        # print(coordinates)
-        # print(coordinates.shape)
+
         smi = self.dataset[smi_idx]["smi"]
         target = self.dataset[smi_idx].get("target", None)
-        return {
+        
+        # Build base result
+        res = {
             "atoms": atoms,
             "coordinates": coordinates.astype(np.float32),
             "smi": smi,
             "target": target,
-            #
-            # "node_feat":self.dataset[smi_idx]['x'],
-            # "x":self.dataset[smi_idx]['x'],
-            # "in_degree":self.dataset[smi_idx]['in_degree'],
-            # "edge_input": self.dataset[smi_idx]['edge_input'],
-            # "spatial_pos": self.dataset[smi_idx]['spatial_pos'],
         }
+        
+        # Dynamically add 2D features if they exist in the underlying dataset
+        # This eliminates the need for manual commenting/uncommenting.
+        source_item = self.dataset[smi_idx]
+        for key in ["x", "in_degree", "edge_input", "spatial_pos"]:
+            if key in source_item:
+                # Map 'x' to 'node_feat' for consistency if needed, but keeping original keys here
+                res[key] = source_item[key]
+                if key == "x":
+                    res["node_feat"] = source_item[key]
+                    
+        return res
 
     def __getitem__(self, index: int):
         return self.__cached_item__(index, self.epoch)

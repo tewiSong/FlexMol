@@ -9,6 +9,8 @@ import pickle
 from functools import lru_cache
 import logging
 import sys
+import copy
+from torch.utils.data import Dataset
 
 logger = logging.getLogger(__name__)
 
@@ -40,60 +42,55 @@ class NumPyCompatibleUnpickler(pickle.Unpickler):
         return super().find_class(module, name)
 
 
-class LMDBDataset:
+class LMDBDataset(Dataset):
     def __init__(self, db_path):
         self.db_path = db_path
         assert os.path.isfile(self.db_path), "{} not found".format(self.db_path)
-        env = self.connect_db(self.db_path)
+        env = self.connect_db(self.db_path, save_to_self=True)
         with env.begin() as txn:
             self._keys = list(txn.cursor().iternext(values=False))
-
-    def connect_db(self, lmdb_path, save_to_self=False):
-        env = lmdb.open(
-            lmdb_path,
-            subdir=False,
-            readonly=True,
-            lock=False,
-            readahead=False,
-            meminit=False,
-            max_readers=256,
-        )
-        if not save_to_self:
-            return env
-        else:
-            self.env = env
+        self._cache = {}
 
     def __len__(self):
         return len(self._keys)
 
-    @lru_cache(maxsize=128)
-    def __getitem__(self, idx):
-        """Fetch item by index using the actual LMDB key list.
+    @staticmethod
+    @lru_cache(maxsize=32)
+    def _cached_env(db_path):
+        # ROOT CAUSE FIX: Auto-detect if path is a directory or a single file
+        is_subdir = os.path.isdir(db_path)
+        return lmdb.open(
+            db_path,
+            subdir=is_subdir,
+            max_readers=1,
+            readonly=True,
+            lock=False,
+            readahead=False,
+            meminit=False,
+        )
 
-        Note: Many LMDB datasets do not use contiguous string keys like "0", "1", ...
-        Using the recorded key list ensures we iterate the full dataset correctly
-        instead of accidentally reading only a tiny prefix or missing entries.
-        """
+    def connect_db(self, db_path, save_to_self=False):
+        env = self._cached_env(db_path)
+        if save_to_self or not hasattr(self, "env"):
+            self.env = env
+        return env
+
+    def __getitem__(self, idx):
+        # ROOT CAUSE FIX: Use instance-level cache instead of class-level @lru_cache.
+        if idx in self._cache:
+            return copy.deepcopy(self._cache[idx])
+
         if not hasattr(self, "env"):
             self.connect_db(self.db_path, save_to_self=True)
-        # Use the recorded LMDB keys to access the datum
+        
         key = self._keys[idx]
         datapoint_pickled = self.env.begin().get(key)
         try:
-            # Try standard pickle loading first
             data = pickle.loads(datapoint_pickled)
         except (ModuleNotFoundError, AttributeError) as e:
-            # Handle NumPy version compatibility issues
-            if 'numpy._core' in str(e) or 'numpy' in str(e):
-                try:
-                    # Use custom unpickler for NumPy compatibility
-                    import io
-                    unpickler = NumPyCompatibleUnpickler(io.BytesIO(datapoint_pickled))
-                    data = unpickler.load()
-                except Exception as e2:
-                    # If custom unpickler fails, log and re-raise
-                    logger.error(f"Failed to unpickle data at index {idx} with NumPy compatibility fix: {e}, {e2}")
-                    raise e2
-            else:
-                raise
-        return data
+            import io
+            unpickler = NumPyCompatibleUnpickler(io.BytesIO(datapoint_pickled))
+            data = unpickler.load()
+
+        self._cache[idx] = data
+        return copy.deepcopy(data)

@@ -89,25 +89,30 @@ class NestedDictionaryDataset(Dataset):
     def __init__(self, data_dict):
         self.data_dict = data_dict
 
-        # Recursively find the length from the first leaf dataset
-        def _find_length(obj):
+        # Recursively find the length from the leaf datasets
+        def _find_length(obj, path=""):
             if isinstance(obj, dict):
-                for v in obj.values():
-                    l = _find_length(v)
+                for k, v in obj.items():
+                    l = _find_length(v, f"{path}.{k}" if path else k)
                     if l is not None:
                         return l
                 return None
-            if hasattr(obj, '__len__') and not isinstance(obj, (str, bytes)):
+            
+            # Check if it's a dataset or array-like
+            if hasattr(obj, '__len__'):
                 try:
-                    return len(obj)
-                except TypeError:
-                    return None
+                    length = len(obj)
+                    return length
+                except (TypeError, AttributeError):
+                    pass
+            
             return None
 
-        length = _find_length(self.data_dict)
-        if length is None:
-            raise ValueError("Could not infer dataset length from nested structure")
-        self.length = length
+        self.length = _find_length(self.data_dict)
+        if self.length is None:
+            # Fallback for debugging: print structure if length inference fails
+            struct = {k: type(v).__name__ for k, v in self.data_dict.items()}
+            raise ValueError(f"Could not infer dataset length from nested structure. Keys: {list(struct.keys())}")
 
     def __len__(self):
         return self.length
@@ -129,6 +134,16 @@ class NestedDictionaryDataset(Dataset):
 
         _index_into("", self.data_dict)
         return result
+
+    def set_epoch(self, epoch):
+        self.epoch = epoch
+        def _set_epoch_recursive(obj):
+            if isinstance(obj, dict):
+                for v in obj.values():
+                    _set_epoch_recursive(v)
+            elif hasattr(obj, 'set_epoch'):
+                obj.set_epoch(epoch)
+        _set_epoch_recursive(self.data_dict)
 
 
 class BaseWrapperDataset(Dataset):
@@ -154,7 +169,7 @@ class BaseWrapperDataset(Dataset):
 
 
 class AppendTokenDataset(BaseWrapperDataset):
-    """Append token to dataset items"""
+    """Append token to dataset items (e.g., EOS token to a sequence)"""
     def __init__(self, dataset, token, **kwargs):
         super().__init__(dataset)
         self.token = token
@@ -162,22 +177,23 @@ class AppendTokenDataset(BaseWrapperDataset):
     def __getitem__(self, idx):
         item = self.dataset[idx]
         if isinstance(item, torch.Tensor):
-            # Ensure token tensor matches item's shape except in the last dimension
-            token_tensor = torch.tensor([self.token], dtype=item.dtype, device=item.device)
+            # Ensure token tensor matches item's feature dimension if multi-dimensional
             if item.dim() > 1:
-                # If item is multi-dimensional, expand token to match all dimensions except the last
-                # For example, if item is [1, N], token should be [1, 1]
-                expand_shape = list(item.shape)
-                expand_shape[-1] = 1
-                token_tensor = token_tensor.expand(*expand_shape)
-            return torch.cat([item, token_tensor], dim=item.dim() - 1)
+                # item: [L, D], token_tensor: [1, D]
+                D = item.size(-1)
+                token_tensor = item.new_full((1, D), self.token)
+                return torch.cat([item, token_tensor], dim=0)
+            else:
+                # item: [L], token_tensor: [1]
+                token_tensor = item.new_full((1,), self.token)
+                return torch.cat([item, token_tensor], dim=0)
         elif isinstance(item, list):
             return item + [self.token]
         return item
 
 
 class PrependTokenDataset(BaseWrapperDataset):
-    """Prepend token to dataset items"""
+    """Prepend token to dataset items (e.g., BOS token to a sequence)"""
     def __init__(self, dataset, token, **kwargs):
         super().__init__(dataset)
         self.token = token
@@ -185,15 +201,16 @@ class PrependTokenDataset(BaseWrapperDataset):
     def __getitem__(self, idx):
         item = self.dataset[idx]
         if isinstance(item, torch.Tensor):
-            # Ensure token tensor matches item's shape except in the last dimension
-            token_tensor = torch.tensor([self.token], dtype=item.dtype, device=item.device)
+            # Ensure token tensor matches item's feature dimension if multi-dimensional
             if item.dim() > 1:
-                # If item is multi-dimensional, expand token to match all dimensions except the last
-                # For example, if item is [16, 10], token should be [16, 1]
-                expand_shape = list(item.shape)
-                expand_shape[-1] = 1
-                token_tensor = token_tensor.expand(*expand_shape)
-            return torch.cat([token_tensor, item], dim=item.dim() - 1)
+                # item: [L, D], token_tensor: [1, D]
+                D = item.size(-1)
+                token_tensor = item.new_full((1, D), self.token)
+                return torch.cat([token_tensor, item], dim=0)
+            else:
+                # item: [L], token_tensor: [1]
+                token_tensor = item.new_full((1,), self.token)
+                return torch.cat([token_tensor, item], dim=0)
         elif isinstance(item, list):
             return [self.token] + item
         return item
@@ -326,19 +343,6 @@ class RightPadDataset2D(BaseWrapperDataset):
     
     def __getitem__(self, idx):
         return self.dataset[idx]  # Simplified - no padding for now
-
-
-class LMDBDataset(Dataset):
-    """Simple LMDB dataset mock - returns empty dict for compatibility"""
-    def __init__(self, path):
-        self.path = path
-        self.length = 0  # Will be overridden by actual data
-    
-    def __len__(self):
-        return self.length
-    
-    def __getitem__(self, idx):
-        return {}  # Empty dict for compatibility
 
 
 class EpochShuffleDataset(BaseWrapperDataset):

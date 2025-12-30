@@ -17,7 +17,7 @@ from mymol.data.load_data import load_3d_dataset
 from conf_parser import Cfg
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss3D
-from mymol.only3d import MyLightningModule
+from mymol.only3d import LightningModule3D
 from mymol.data.pytorch_datasets import Dictionary
 
 from pytorch_lightning.callbacks import ModelCheckpoint, Callback
@@ -108,12 +108,7 @@ def main():
             new_key = new_key.replace('mlp_2d.', 'mlp_2d.model.')
             new_key = new_key.replace('mlp_3d.', 'mlp_3d.model.')   
             modified_pretrained_params[new_key] = value
-            # logging.info(f"原始: {key} -> 修改后: {new_key}")
-        
-        
-        # logging.info(f'pretrained_state_dict: {modified_pretrained_params.keys()}')
 
-        # logging.info(f'2d_model_state_dict: {model_state_dict.keys()}')
 
         my_model.decoder_2dto3d_copy.load_state_dict(my_model.decoder_2dto3d.state_dict())
         
@@ -158,7 +153,7 @@ def main():
 
     lmdb_data_train = load_3d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_3d_args)
     lmdb_data_valid = load_3d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_3d_args)
-    lightning_module = MyLightningModule(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_3d_args)
+    lightning_module = LightningModule3D(my_model, loss_fn, lmdb_data_train, lmdb_data_valid, dictionary=dictionary, args=cfg.pretrain_3d_args)
 
         
 
@@ -180,17 +175,22 @@ def main():
         max_epochs=cfg.pretrain_3d_args.epoch,
         gradient_clip_val=1.0,
         gradient_clip_algorithm='norm',
-        accelerator=cfg.pretrain_3d_args.device,
+        accelerator='gpu',
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_false" if cfg.pretrain_3d_args.device == "cuda" else None,  # Use DDP for GPU
-        devices="auto",  # Auto-detect available devices
-        num_nodes=1,
-        precision=16 if cfg.pretrain_3d_args.device == "cuda" else 32  # Mixed precision for faster training
+        strategy="ddp_find_unused_parameters_true",
+        devices=torch.cuda.device_count(),
+        precision="16-mixed",  # Mixed precision for faster training
+        num_sanity_val_steps=0,
     )
 
     
     trainer.fit(lightning_module)
 
 if __name__ == '__main__':
+    import multiprocessing as mp
+    try:
+        mp.set_start_method("spawn")
+    except RuntimeError:
+        pass
     main()

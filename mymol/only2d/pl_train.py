@@ -16,7 +16,7 @@ import random
 from mymol.data.load_data import load_2d_dataset
 from mymol.models import UniMolModel
 from mymol.losses import UniMolLoss2D
-from mymol.only2d import MyLightningWOValidModule
+from mymol.only2d import LightningModule2D
 # Use native PyTorch Dictionary
 from mymol.data.pytorch_datasets import Dictionary
 from conf_parser import Cfg
@@ -156,7 +156,7 @@ def main():
 
     lmdb_data_train = load_2d_dataset(dictionary, mask_idx, 'train', cfg.pretrain_2d_args)
     lmdb_data_valid = load_2d_dataset(dictionary, mask_idx, 'valid', cfg.pretrain_2d_args)
-    lightning_module = MyLightningWOValidModule(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_2d_args)
+    lightning_module = LightningModule2D(my_model, loss_fn, lmdb_data_train, dictionary=dictionary, args=cfg.pretrain_2d_args)
 
         
 
@@ -178,14 +178,13 @@ def main():
         max_epochs=cfg.pretrain_2d_args.epoch,
         gradient_clip_val=1.0,
         gradient_clip_algorithm='norm',
-        accelerator=cfg.pretrain_2d_args.device,
-        # accelerator='cpu',
+        accelerator='gpu',
         callbacks=[checkpoint_callback, lr_monitor],
         logger=logger,
-        strategy="ddp_find_unused_parameters_false",  # Updated for PyTorch Lightning 2.x
-        devices="auto",  # Auto-detect available devices
-        num_nodes=1,
-        precision=16 if cfg.pretrain_2d_args.device == "cuda" else 32  # Mixed precision for faster training
+        strategy="ddp_find_unused_parameters_true",
+        devices=torch.cuda.device_count(),
+        precision="16-mixed",  # Mixed precision for faster training
+        num_sanity_val_steps=0,
     )
 
     
