@@ -2,7 +2,7 @@
 
 This work presents a two-stage molecular pretraining approach. The first stage performs multi-modal molecular representation learning using paired 3D molecular and 2D molecular features from the PCQM4Mv2 dataset. The second stage uses single-modality data (3D-only or 2D-only subsets from Uni-Mol data) and leverages the decoder learned in the first stage to complete missing modalities.
 
-The complete pretraining pipeline is illustrated in Figure2.
+The complete pretraining pipeline is illustrated in [Figure](cikm-paper-main.png).
 
 ## Table of Contents
 
