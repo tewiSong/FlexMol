@@ -1,4 +1,4 @@
-# Molecular Multi-Modal Pretraining with UniMol
+# Unified Molecule Pre-training with Flexible 2D and 3D Modalities
 
 This work presents a two-stage molecular pretraining approach. The first stage performs multi-modal molecular representation learning using paired 3D molecular and 2D molecular features from the PCQM4Mv2 dataset. The second stage uses single-modality data (3D-only or 2D-only subsets from Uni-Mol data) and leverages the decoder learned in the first stage to complete missing modalities.
 
